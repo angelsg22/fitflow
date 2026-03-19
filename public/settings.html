@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitFlow — Configuración</title>
+  <link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="s-header">
+    <div class="s-header-inner">
+      <div class="s-header-left">
+        <a href="/" class="s-back-btn">&#8592; Volver</a>
+        <div class="s-logo">
+          <span>&#9889;</span>
+          <span class="s-logo-text">FitFlow</span>
+        </div>
+      </div>
+      <div class="s-header-title">Configuración</div>
+      <div class="s-header-right">
+        <div class="s-user-chip" id="s-user-chip">
+          <div class="s-chip-avatar" id="s-chip-avatar">U</div>
+          <span id="s-chip-name">Usuario</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- LAYOUT -->
+  <div class="s-layout">
+
+    <!-- NAV LATERAL -->
+    <aside class="s-nav">
+      <div class="s-nav-group">
+        <div class="s-nav-label">Mi Cuenta</div>
+        <button class="s-nav-item active" data-section="profile">
+          <span class="s-nav-icon">&#128100;</span> Mi Perfil
+        </button>
+        <button class="s-nav-item" data-section="security">
+          <span class="s-nav-icon">&#128274;</span> Seguridad
+        </button>
+      </div>
+
+      <!-- Solo visible para admins -->
+      <div class="s-nav-group admin-only hidden" id="nav-admin-group">
+        <div class="s-nav-label">
+          <span class="admin-label-badge">ADMIN</span> Administración
+        </div>
+        <button class="s-nav-item admin-item" data-section="users">
+          <span class="s-nav-icon">&#128101;</span> Gestión de Usuarios
+        </button>
+        <button class="s-nav-item admin-item" data-section="system">
+          <span class="s-nav-icon">&#128202;</span> Sistema
+        </button>
+      </div>
+
+      <div class="s-nav-group">
+        <div class="s-nav-label">Zona de Peligro</div>
+        <button class="s-nav-item danger-item" data-section="account">
+          <span class="s-nav-icon">&#9888;</span> Cuenta
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTENIDO -->
+    <main class="s-content">
+
+      <!-- ── MI PERFIL ─────────────────────────── -->
+      <section id="section-profile" class="s-section active">
+        <div class="s-section-header">
+          <h1>&#128100; Mi Perfil</h1>
+          <p>Gestiona la información de tu cuenta</p>
+        </div>
+
+        <div class="s-card">
+          <div class="profile-avatar-row">
+            <div class="profile-avatar" id="profile-avatar">U</div>
+            <div>
+              <div class="profile-name" id="profile-display-name">Usuario</div>
+              <div class="profile-role-badge" id="profile-role-badge">Usuario</div>
+            </div>
+          </div>
+
+          <div class="s-divider"></div>
+
+          <form id="profile-form" class="s-form">
+            <div class="s-field">
+              <label for="p-username">Nombre de Usuario</label>
+              <input type="text" id="p-username" placeholder="tu_usuario" required />
+            </div>
+            <div class="s-field-row">
+              <div class="s-field s-field-readonly">
+                <label>Rol</label>
+                <input type="text" id="p-role" readonly />
+              </div>
+              <div class="s-field s-field-readonly">
+                <label>Miembro desde</label>
+                <input type="text" id="p-since" readonly />
+              </div>
+            </div>
+            <div class="s-error hidden" id="profile-error"></div>
+            <div class="s-success hidden" id="profile-success"></div>
+            <div class="s-form-actions">
+              <button type="submit" class="s-btn s-btn-primary">Guardar Cambios</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ── SEGURIDAD ──────────────────────────── -->
+      <section id="section-security" class="s-section">
+        <div class="s-section-header">
+          <h1>&#128274; Seguridad</h1>
+          <p>Cambia tu contraseña de acceso</p>
+        </div>
+
+        <div class="s-card">
+          <form id="security-form" class="s-form">
+            <div class="s-field">
+              <label for="sec-current">Contraseña Actual</label>
+              <input type="password" id="sec-current" placeholder="••••••••" required autocomplete="current-password" />
+            </div>
+            <div class="s-field">
+              <label for="sec-new">Nueva Contraseña</label>
+              <input type="password" id="sec-new" placeholder="Mínimo 6 caracteres" required autocomplete="new-password" />
+              <div class="password-strength" id="pw-strength"></div>
+            </div>
+            <div class="s-field">
+              <label for="sec-confirm">Confirmar Nueva Contraseña</label>
+              <input type="password" id="sec-confirm" placeholder="Repetir nueva contraseña" required autocomplete="new-password" />
+            </div>
+            <div class="s-error hidden" id="security-error"></div>
+            <div class="s-success hidden" id="security-success"></div>
+            <div class="s-form-actions">
+              <button type="submit" class="s-btn s-btn-primary">Actualizar Contraseña</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="s-card s-card-info">
+          <h3>&#128161; Consejos de seguridad</h3>
+          <ul class="tips-list">
+            <li>Usa al menos 8 caracteres</li>
+            <li>Combina letras, números y símbolos</li>
+            <li>No uses la misma contraseña en otros sitios</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ── GESTIÓN DE USUARIOS (ADMIN) ────────── -->
+      <section id="section-users" class="s-section">
+        <div class="s-section-header admin-header">
+          <div>
+            <h1>&#128101; Gestión de Usuarios <span class="admin-badge">ADMIN</span></h1>
+            <p>Administra las cuentas de usuario de la aplicación</p>
+          </div>
+          <button class="s-btn s-btn-primary" id="open-new-user-btn">+ Nuevo Usuario</button>
+        </div>
+
+        <div class="s-card s-card-table">
+          <div class="table-toolbar">
+            <input type="text" id="users-search" placeholder="&#128269; Buscar usuario..." class="s-search" />
+            <span class="table-count" id="users-table-count"></span>
+          </div>
+          <div class="s-table-wrap">
+            <table class="s-table">
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Rol</th>
+                  <th>Miembro desde</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="users-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── SISTEMA (ADMIN) ───────────────────── -->
+      <section id="section-system" class="s-section">
+        <div class="s-section-header admin-header">
+          <div>
+            <h1>&#128202; Sistema <span class="admin-badge">ADMIN</span></h1>
+            <p>Estadísticas generales de la aplicación</p>
+          </div>
+          <a href="/admin" target="_blank" class="s-btn s-btn-outline">Abrir Panel Admin &#8599;</a>
+        </div>
+
+        <div class="sys-stats-grid" id="sys-stats-grid">
+          <div class="sys-stat-card">
+            <div class="sys-stat-icon">&#128100;</div>
+            <div class="sys-stat-value" id="sys-users">—</div>
+            <div class="sys-stat-label">Usuarios</div>
+          </div>
+          <div class="sys-stat-card">
+            <div class="sys-stat-icon">&#128170;</div>
+            <div class="sys-stat-value" id="sys-routines">—</div>
+            <div class="sys-stat-label">Rutinas</div>
+          </div>
+          <div class="sys-stat-card">
+            <div class="sys-stat-icon">&#9889;</div>
+            <div class="sys-stat-value" id="sys-exercises">—</div>
+            <div class="sys-stat-label">Ejercicios</div>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="s-card">
+            <h3 style="font-size:0.95rem;font-weight:600;margin-bottom:14px;">Por Categoría</h3>
+            <div id="sys-chart-cat"></div>
+          </div>
+          <div class="s-card">
+            <h3 style="font-size:0.95rem;font-weight:600;margin-bottom:14px;">Por Dificultad</h3>
+            <div id="sys-chart-diff"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── CUENTA / DANGER ZONE ──────────────── -->
+      <section id="section-account" class="s-section">
+        <div class="s-section-header">
+          <h1>&#9888; Cuenta</h1>
+          <p>Acciones irreversibles sobre tu cuenta</p>
+        </div>
+
+        <div class="s-card s-card-danger">
+          <div class="danger-zone-header">
+            <div class="danger-icon">&#128465;</div>
+            <div>
+              <h3>Eliminar mi cuenta</h3>
+              <p>Esta acción es permanente e irreversible. Se eliminarán todos tus datos.</p>
+            </div>
+          </div>
+          <div class="s-divider"></div>
+          <form id="delete-account-form" class="s-form">
+            <div class="s-field">
+              <label for="del-password">Confirma tu contraseña para continuar</label>
+              <input type="password" id="del-password" placeholder="••••••••" required autocomplete="current-password" />
+            </div>
+            <div class="s-error hidden" id="delete-error"></div>
+            <div class="s-form-actions">
+              <button type="submit" class="s-btn s-btn-danger">Eliminar mi cuenta permanentemente</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL: Crear / Editar Usuario (Admin) -->
+  <div id="user-modal" class="s-modal-overlay hidden">
+    <div class="s-modal">
+      <div class="s-modal-header">
+        <h2 id="user-modal-title">Nuevo Usuario</h2>
+        <button class="s-modal-close" id="close-user-modal">&#10005;</button>
+      </div>
+      <form id="user-modal-form" class="s-form">
+        <div class="s-field">
+          <label for="um-username">Nombre de Usuario *</label>
+          <input type="text" id="um-username" placeholder="nombre_usuario" required />
+        </div>
+        <div class="s-field-row">
+          <div class="s-field">
+            <label for="um-password">Contraseña</label>
+            <input type="password" id="um-password" placeholder="••••••••" />
+            <span class="field-hint" id="um-password-hint">Mínimo 6 caracteres</span>
+          </div>
+          <div class="s-field">
+            <label for="um-role">Rol</label>
+            <select id="um-role">
+              <option value="user">Usuario</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+        </div>
+        <div class="s-error hidden" id="user-modal-error"></div>
+        <div class="s-form-actions">
+          <button type="submit" class="s-btn s-btn-primary" id="user-modal-submit">Crear Usuario</button>
+          <button type="button" class="s-btn s-btn-ghost" id="cancel-user-modal">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="s-toast" class="s-toast hidden"></div>
+
+  <script src="settings.js"></script>
+</body>
+</html>

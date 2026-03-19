@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitFlow — Rutinas de Fitness</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-inner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="sidebar-toggle" id="sidebar-toggle" title="Menú">&#9776;</button>
+        <div class="logo">
+          <span class="logo-icon">&#9889;</span>
+          <span class="logo-text">FitFlow</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- PAGE LAYOUT -->
+  <div class="page-layout">
+
+    <!-- SIDEBAR IZQUIERDA -->
+    <aside class="user-sidebar" id="user-sidebar">
+
+      <!-- PANEL: NO AUTENTICADO -->
+      <div id="auth-panel" class="sidebar-section">
+        <div class="sidebar-brand">
+          <span style="font-size:1.5rem;">&#9889;</span>
+          <div>
+            <div style="font-weight:700;font-size:1rem;color:var(--accent);">FitFlow</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);">Tu app de fitness</div>
+          </div>
+        </div>
+
+        <div class="guest-welcome">
+          <div class="guest-icon">&#128100;</div>
+          <p class="guest-title">¡Bienvenido!</p>
+          <p class="guest-desc">Inicia sesión o crea una cuenta para acceder a todas las funciones.</p>
+        </div>
+
+        <a href="/login" class="btn btn-primary" style="display:block;text-align:center;text-decoration:none;padding:11px;">
+          Iniciar Sesión
+        </a>
+        <a href="/login#register" class="btn btn-ghost" style="display:block;text-align:center;text-decoration:none;padding:11px;">
+          Crear Cuenta
+        </a>
+      </div>
+
+      <!-- PANEL: AUTENTICADO -->
+      <div id="user-panel" class="sidebar-section hidden">
+
+        <!-- Perfil -->
+        <div class="user-profile-card">
+          <div class="user-avatar-lg" id="user-avatar-lg">U</div>
+          <div class="user-profile-info">
+            <div class="user-profile-name" id="user-profile-name">Usuario</div>
+            <div id="user-role-badge" class="user-role-badge">Usuario</div>
+          </div>
+        </div>
+
+        <!-- Estadísticas rápidas -->
+        <div class="sidebar-stats" id="sidebar-stats">
+          <div class="sidebar-stat-item">
+            <span class="sidebar-stat-value" id="ss-routines">—</span>
+            <span class="sidebar-stat-label">Rutinas</span>
+          </div>
+          <div class="sidebar-stat-item">
+            <span class="sidebar-stat-value" id="ss-exercises">—</span>
+            <span class="sidebar-stat-label">Ejercicios</span>
+          </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <!-- Navegación -->
+        <nav class="sidebar-nav-list">
+          <button class="sidebar-nav-btn active-nav" data-view="routines">
+            <span class="snb-icon">&#127947;</span> Mis Rutinas
+          </button>
+          <button class="sidebar-nav-btn" data-view="create">
+            <span class="snb-icon">&#43;</span> Nueva Rutina
+          </button>
+        </nav>
+
+        <div class="sidebar-divider"></div>
+
+        <!-- Opciones de cuenta -->
+        <div class="sidebar-options">
+          <a href="/settings" class="sidebar-option-btn" style="text-decoration:none;">
+            <span>&#9881;</span> Configuración
+          </a>
+        </div>
+
+        <div class="sidebar-divider"></div>
+
+        <button class="sidebar-logout-btn" id="sidebar-logout-btn">
+          &#128682; Cerrar Sesión
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+
+      <!-- ROUTINES LIST VIEW -->
+      <section id="view-routines" class="view active">
+
+        <!-- CALENDARIO SEMANAL (solo visible al estar logueado) -->
+        <div id="weekly-calendar" class="weekly-calendar hidden">
+          <div class="calendar-top">
+            <span class="calendar-title calendar-title-link" id="open-full-calendar">&#128197; Registro Semanal</span>
+            <button class="btn btn-primary btn-sm" id="register-day-btn">&#43; Registrar entrenamiento hoy</button>
+          </div>
+          <div class="calendar-days-row" id="calendar-days-row"></div>
+        </div>
+
+        <div class="section-header">
+          <h1>Mis Rutinas</h1>
+          <div class="filters">
+            <select id="filter-category">
+              <option value="">Todas las Categorías</option>
+              <option value="Strength">Fuerza</option>
+              <option value="Cardio">Cardio</option>
+              <option value="Flexibility">Flexibilidad</option>
+              <option value="HIIT">HIIT</option>
+              <option value="General">General</option>
+            </select>
+            <select id="filter-difficulty">
+              <option value="">Todos los Niveles</option>
+              <option value="Beginner">Principiante</option>
+              <option value="Intermediate">Intermedio</option>
+              <option value="Advanced">Avanzado</option>
+            </select>
+          </div>
+        </div>
+        <div id="routines-grid" class="routines-grid">
+          <div class="loading">Cargando rutinas...</div>
+        </div>
+      </section>
+
+      <!-- CREATE ROUTINE VIEW -->
+      <section id="view-create" class="view">
+        <div class="form-container">
+          <h1>Crear Nueva Rutina</h1>
+          <form id="create-form" class="form">
+            <div class="form-group">
+              <label for="r-name">Nombre de la Rutina *</label>
+              <input type="text" id="r-name" placeholder="Ej. Empuje del Lunes" required />
+            </div>
+            <div class="form-group">
+              <label for="r-desc">Descripción</label>
+              <textarea id="r-desc" placeholder="¿De qué trata esta rutina?" rows="3"></textarea>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="r-category">Categoría</label>
+                <select id="r-category">
+                  <option value="General">General</option>
+                  <option value="Strength">Fuerza</option>
+                  <option value="Cardio">Cardio</option>
+                  <option value="Flexibility">Flexibilidad</option>
+                  <option value="HIIT">HIIT</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="r-difficulty">Dificultad</label>
+                <select id="r-difficulty">
+                  <option value="Beginner">Principiante</option>
+                  <option value="Intermediate">Intermedio</option>
+                  <option value="Advanced">Avanzado</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="r-duration">Duración (min)</label>
+                <input type="number" id="r-duration" value="30" min="1" max="300" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Grupos Musculares</label>
+              <div id="r-muscle-groups" class="muscle-groups-picker"></div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Crear Rutina</button>
+              <button type="button" class="btn btn-ghost" id="cancel-create">Cancelar</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ROUTINE DETAIL VIEW -->
+      <section id="view-detail" class="view">
+        <button class="back-btn" id="back-btn">&#8592; Volver a Rutinas</button>
+        <div id="detail-content"></div>
+      </section>
+
+    </main>
+  </div><!-- end .page-layout -->
+
+  <!-- MODAL: Editar Rutina -->
+  <div id="edit-routine-modal" class="modal-overlay hidden">
+    <div class="modal modal-wide">
+      <h2>Editar Rutina</h2>
+      <form id="edit-routine-form" class="form">
+        <div class="form-group">
+          <label for="er-name">Nombre *</label>
+          <input type="text" id="er-name" required />
+        </div>
+        <div class="form-group">
+          <label for="er-desc">Descripción</label>
+          <textarea id="er-desc" rows="2"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="er-category">Categoría</label>
+            <select id="er-category">
+              <option value="General">General</option>
+              <option value="Strength">Fuerza</option>
+              <option value="Cardio">Cardio</option>
+              <option value="Flexibility">Flexibilidad</option>
+              <option value="HIIT">HIIT</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="er-difficulty">Dificultad</label>
+            <select id="er-difficulty">
+              <option value="Beginner">Principiante</option>
+              <option value="Intermediate">Intermedio</option>
+              <option value="Advanced">Avanzado</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="er-duration">Duración (min)</label>
+            <input type="number" id="er-duration" min="1" max="300" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Grupos Musculares</label>
+          <div id="er-muscle-groups" class="muscle-groups-picker"></div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+          <button type="button" class="btn btn-ghost" id="cancel-edit-routine">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Agregar Ejercicio -->
+  <div id="exercise-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2>Agregar Ejercicio</h2>
+      <form id="exercise-form" class="form">
+        <div class="form-group">
+          <label for="ex-name">Nombre del Ejercicio *</label>
+          <input type="text" id="ex-name" placeholder="Ej. Press de Banca" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ex-sets">Series</label>
+            <input type="number" id="ex-sets" value="3" min="1" max="20" />
+          </div>
+          <div class="form-group">
+            <label for="ex-reps">Reps</label>
+            <input type="number" id="ex-reps" value="10" min="1" max="100" />
+          </div>
+          <div class="form-group">
+            <label for="ex-rest">Descanso (seg)</label>
+            <input type="number" id="ex-rest" value="60" min="0" max="600" />
+          </div>
+          <div class="form-group">
+            <label for="ex-weight">Peso (kg)</label>
+            <input type="number" id="ex-weight" value="0" min="0" max="999" step="0.5" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="ex-notes">Notas</label>
+          <input type="text" id="ex-notes" placeholder="Notas de entrenamiento opcionales" />
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Agregar Ejercicio</button>
+          <button type="button" class="btn btn-ghost" id="cancel-exercise">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Editar Ejercicio -->
+  <div id="edit-exercise-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2>Editar Ejercicio</h2>
+      <form id="edit-exercise-form" class="form">
+        <div class="form-group">
+          <label for="edit-ex-name">Nombre del Ejercicio *</label>
+          <input type="text" id="edit-ex-name" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-ex-sets">Series</label>
+            <input type="number" id="edit-ex-sets" min="1" max="20" />
+          </div>
+          <div class="form-group">
+            <label for="edit-ex-reps">Reps</label>
+            <input type="number" id="edit-ex-reps" min="1" max="100" />
+          </div>
+          <div class="form-group">
+            <label for="edit-ex-rest">Descanso (seg)</label>
+            <input type="number" id="edit-ex-rest" min="0" max="600" />
+          </div>
+          <div class="form-group">
+            <label for="edit-ex-weight">Peso (kg)</label>
+            <input type="number" id="edit-ex-weight" min="0" max="999" step="0.5" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="edit-ex-notes">Notas</label>
+          <input type="text" id="edit-ex-notes" placeholder="Notas opcionales" />
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+          <button type="button" class="btn btn-ghost" id="cancel-edit-exercise">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Calendario completo -->
+  <div id="full-calendar-modal" class="modal-overlay hidden">
+    <div class="modal modal-calendar">
+      <div class="fcal-header">
+        <button class="fcal-nav-btn" id="fcal-prev">&#8592;</button>
+        <span class="fcal-month-label" id="fcal-month-label"></span>
+        <button class="fcal-nav-btn" id="fcal-next">&#8594;</button>
+        <button class="fcal-close-btn" id="fcal-close">&#10005;</button>
+      </div>
+      <div class="fcal-weekdays">
+        <span>Lun</span><span>Mar</span><span>Mié</span>
+        <span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+      </div>
+      <div class="fcal-grid" id="fcal-grid"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

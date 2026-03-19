@@ -1,0 +1,90 @@
+{
+  "routines": [
+    {
+      "id": "2",
+      "name": "Morning Cardio Blast",
+      "description": "High-energy cardio session to kickstart your day.",
+      "category": "Cardio",
+      "duration": 30,
+      "difficulty": "Beginner",
+      "exercises": [
+        {
+          "id": "e5",
+          "name": "Jumping Jacks",
+          "sets": 3,
+          "reps": 30,
+          "rest": 30,
+          "notes": ""
+        },
+        {
+          "id": "e6",
+          "name": "High Knees",
+          "sets": 3,
+          "reps": 40,
+          "rest": 30,
+          "notes": "Keep core tight"
+        },
+        {
+          "id": "e7",
+          "name": "Burpees",
+          "sets": 3,
+          "reps": 10,
+          "rest": 45,
+          "notes": "Explosive movement"
+        },
+        {
+          "id": "e8",
+          "name": "Mountain Climbers",
+          "sets": 3,
+          "reps": 20,
+          "rest": 30,
+          "notes": ""
+        }
+      ],
+      "createdAt": "2026-03-17T10:54:05.445Z"
+    },
+    {
+      "id": "3",
+      "name": "Core & Flexibility",
+      "description": "Focused core training with mobility and flexibility work.",
+      "category": "Flexibility",
+      "duration": 45,
+      "difficulty": "Beginner",
+      "exercises": [
+        {
+          "id": "e9",
+          "name": "Plank",
+          "sets": 3,
+          "reps": 1,
+          "rest": 45,
+          "notes": "Hold 45 seconds"
+        },
+        {
+          "id": "e10",
+          "name": "Bicycle Crunches",
+          "sets": 3,
+          "reps": 20,
+          "rest": 30,
+          "notes": ""
+        },
+        {
+          "id": "e11",
+          "name": "Leg Raises",
+          "sets": 3,
+          "reps": 15,
+          "rest": 30,
+          "notes": "Slow and controlled"
+        },
+        {
+          "id": "e12",
+          "name": "Cat-Cow Stretch",
+          "sets": 2,
+          "reps": 10,
+          "rest": 20,
+          "notes": "Breathe deeply"
+        }
+      ],
+      "createdAt": "2026-03-17T10:54:05.445Z"
+    }
+  ]
+}

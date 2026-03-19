@@ -1,0 +1,318 @@
+/* ─── VARIABLES ─────────────────────────────────── */
+:root {
+  --bg:           #f0faf4;
+  --surface:      #ffffff;
+  --surface2:     #e8f5ee;
+  --border:       #b7dfc8;
+  --accent:       #2e9e5b;
+  --accent-light: #3dbf71;
+  --accent-glow:  rgba(46, 158, 91, 0.2);
+  --green:        #1a8c4e;
+  --red:          #e53e3e;
+  --text:         #1a2e22;
+  --text-muted:   #5a7a68;
+  --radius:       14px;
+  --radius-sm:    9px;
+  --transition:   0.2s ease;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+/* ─── PAGE LAYOUT ────────────────────────────────── */
+.login-page {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ─── LEFT PANEL ─────────────────────────────────── */
+.login-left {
+  flex: 1;
+  background: linear-gradient(145deg, #1a8c4e 0%, #2e9e5b 50%, #3dbf71 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-left::before {
+  content: '';
+  position: absolute;
+  width: 500px;
+  height: 500px;
+  background: rgba(255,255,255,0.06);
+  border-radius: 50%;
+  top: -100px;
+  right: -100px;
+}
+
+.login-left::after {
+  content: '';
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 50%;
+  bottom: -60px;
+  left: -60px;
+}
+
+.login-left-content {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  max-width: 400px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 40px;
+}
+
+.brand-icon {
+  font-size: 2rem;
+  filter: drop-shadow(0 0 10px rgba(255,255,255,0.5));
+}
+
+.brand-name {
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.login-left-content h2 {
+  font-size: 2.4rem;
+  font-weight: 800;
+  line-height: 1.15;
+  margin-bottom: 16px;
+  letter-spacing: -0.02em;
+}
+
+.login-left-content p {
+  font-size: 1rem;
+  opacity: 0.85;
+  margin-bottom: 36px;
+  line-height: 1.6;
+}
+
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.feature-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  opacity: 0.9;
+  background: rgba(255,255,255,0.12);
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  backdrop-filter: blur(4px);
+}
+
+.feature-item span { font-size: 1.2rem; }
+
+/* ─── RIGHT PANEL ────────────────────────────────── */
+.login-right {
+  width: 480px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 32px;
+  background: var(--surface);
+  overflow-y: auto;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ─── TABS ───────────────────────────────────────── */
+.login-tabs {
+  display: flex;
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  gap: 3px;
+}
+
+.login-tab {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: var(--transition);
+  font-family: inherit;
+}
+
+.login-tab.active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 6px rgba(46,158,91,0.15);
+}
+
+/* ─── FORM TITLE ─────────────────────────────────── */
+.form-title h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.form-title p {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* ─── FORM ───────────────────────────────────────── */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-group label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.field-group input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.925rem;
+  outline: none;
+  transition: var(--transition);
+  font-family: inherit;
+  width: 100%;
+}
+
+.field-group input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  background: var(--surface);
+}
+
+/* ─── ERROR ──────────────────────────────────────── */
+.auth-error {
+  font-size: 0.82rem;
+  color: var(--red);
+  background: rgba(229,62,62,0.08);
+  border: 1px solid rgba(229,62,62,0.25);
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+}
+.auth-error.hidden { display: none; }
+
+/* ─── SUBMIT BUTTON ──────────────────────────────── */
+.btn-submit {
+  width: 100%;
+  padding: 13px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: inherit;
+  margin-top: 4px;
+}
+
+.btn-submit:hover {
+  background: var(--accent-light);
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+
+.btn-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ─── LINKS ──────────────────────────────────────── */
+.switch-hint {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  font-size: inherit;
+  font-family: inherit;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link-btn:hover { color: var(--green); }
+
+.back-to-app {
+  display: block;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  text-decoration: none;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  transition: var(--transition);
+  border: 1px solid transparent;
+}
+
+.back-to-app:hover {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--surface2);
+}
+
+/* ─── HIDDEN ─────────────────────────────────────── */
+.hidden { display: none !important; }
+
+/* ─── RESPONSIVE ─────────────────────────────────── */
+@media (max-width: 820px) {
+  .login-left { display: none; }
+  .login-right { width: 100%; padding: 32px 24px; }
+}
+
+@media (max-width: 480px) {
+  .login-right { padding: 24px 16px; }
+  .login-card { gap: 20px; }
+}

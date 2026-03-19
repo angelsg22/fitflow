@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitFlow — Acceder</title>
+  <link rel="stylesheet" href="login.css" />
+</head>
+<body>
+
+  <div class="login-page">
+
+    <!-- Panel izquierdo (decorativo) -->
+    <div class="login-left">
+      <div class="login-left-content">
+        <div class="brand">
+          <span class="brand-icon">&#9889;</span>
+          <span class="brand-name">FitFlow</span>
+        </div>
+        <h2>Tu entrenamiento,<br/>organizado.</h2>
+        <p>Crea y gestiona tus rutinas de fitness de forma fácil y rápida.</p>
+        <div class="features">
+          <div class="feature-item"><span>&#128170;</span> Rutinas personalizadas</div>
+          <div class="feature-item"><span>&#9201;</span> Seguimiento de ejercicios</div>
+          <div class="feature-item"><span>&#128202;</span> Estadísticas en tiempo real</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel derecho (formulario) -->
+    <div class="login-right">
+      <div class="login-card">
+
+        <!-- Tabs -->
+        <div class="login-tabs">
+          <button class="login-tab active" id="tab-login" onclick="switchTab('login')">Iniciar Sesión</button>
+          <button class="login-tab" id="tab-register" onclick="switchTab('register')">Crear Cuenta</button>
+        </div>
+
+        <!-- LOGIN -->
+        <div id="login-panel">
+          <div class="form-title">
+            <h1>Bienvenido de nuevo</h1>
+            <p>Ingresa tus credenciales para continuar</p>
+          </div>
+          <form id="login-form" class="auth-form">
+            <div class="field-group">
+              <label for="l-username">Usuario</label>
+              <input type="text" id="l-username" placeholder="tu_usuario" required autocomplete="username" />
+            </div>
+            <div class="field-group">
+              <label for="l-password">Contraseña</label>
+              <input type="password" id="l-password" placeholder="••••••••" required autocomplete="current-password" />
+            </div>
+            <div class="auth-error hidden" id="login-error"></div>
+            <button type="submit" class="btn-submit" id="login-submit">Iniciar Sesión</button>
+          </form>
+          <p class="switch-hint">¿No tienes cuenta? <button class="link-btn" onclick="switchTab('register')">Regístrate gratis</button></p>
+        </div>
+
+        <!-- REGISTRO -->
+        <div id="register-panel" class="hidden">
+          <div class="form-title">
+            <h1>Crear cuenta</h1>
+            <p>Únete a FitFlow y empieza hoy</p>
+          </div>
+          <form id="register-form" class="auth-form">
+            <div class="field-group">
+              <label for="r-username">Usuario</label>
+              <input type="text" id="r-username" placeholder="tu_usuario" required autocomplete="username" />
+            </div>
+            <div class="field-group">
+              <label for="r-password">Contraseña</label>
+              <input type="password" id="r-password" placeholder="Mínimo 6 caracteres" required autocomplete="new-password" />
+            </div>
+            <div class="field-group">
+              <label for="r-confirm">Confirmar Contraseña</label>
+              <input type="password" id="r-confirm" placeholder="Repetir contraseña" required autocomplete="new-password" />
+            </div>
+            <div class="auth-error hidden" id="register-error"></div>
+            <button type="submit" class="btn-submit" id="register-submit">Crear Cuenta</button>
+          </form>
+          <p class="switch-hint">¿Ya tienes cuenta? <button class="link-btn" onclick="switchTab('login')">Inicia sesión</button></p>
+        </div>
+
+        <a href="/" class="back-to-app">&#8592; Volver a la aplicación</a>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="login.js"></script>
+</body>
+</html>
