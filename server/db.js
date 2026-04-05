@@ -1,9 +1,10 @@
 const mongoose = require("mongoose");
+const crypto = require("crypto");
 
 async function connectDB() {
   const uri = process.env.MONGODB_URI || "mongodb://localhost:27017/fitflow";
   await mongoose.connect(uri);
-  console.log("MongoDB conectado:", uri);
+  console.log("MongoDB conectado");
   await seedData();
 }
 
@@ -11,11 +12,17 @@ async function seedData() {
   const User = require("./models/User");
   const Routine = require("./models/Routine");
 
-  // Crear admin por defecto si no existe
-  const adminExists = await User.findOne({ username: "admin" });
+  // Crear admin por defecto si no existe ningún admin
+  const adminExists = await User.findOne({ role: "admin" });
   if (!adminExists) {
-    await User.create({ username: "admin", password: "admin123", role: "admin" });
-    console.log('Usuario admin creado — usuario: admin / contraseña: admin123');
+    const tempPassword = crypto.randomBytes(16).toString("hex");
+    await User.create({ username: "admin", password: tempPassword, role: "admin" });
+    console.log("════════════════════════════════════════════");
+    console.log("  ADMIN CREADO — CAMBIA LA CONTRASEÑA AHORA");
+    console.log("  Usuario:    admin");
+    console.log(`  Contraseña: ${tempPassword}`);
+    console.log("  Generado:  ", new Date().toISOString());
+    console.log("════════════════════════════════════════════");
   }
 
   // Sembrar rutinas de ejemplo si la colección está vacía

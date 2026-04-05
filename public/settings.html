@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FitFlow — Configuración</title>
+  <meta name="description" content="Configura tu perfil, seguridad y preferencias en FitFlow." />
+  <meta name="theme-color" content="#4ade80" />
+  <link rel="icon" href="/imagenes/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="settings.css" />
 </head>
 <body>
@@ -13,10 +17,10 @@
     <div class="s-header-inner">
       <div class="s-header-left">
         <a href="/" class="s-back-btn">&#8592; Volver</a>
-        <div class="s-logo">
-          <span>&#9889;</span>
+        <a href="/" class="s-logo" style="text-decoration:none;color:inherit;">
+          <img src="/imagenes/favicon.svg" style="width:24px;height:24px;" alt="" aria-hidden="true" />
           <span class="s-logo-text">FitFlow</span>
-        </div>
+        </a>
       </div>
       <div class="s-header-title">Configuración</div>
       <div class="s-header-right">
@@ -32,14 +36,17 @@
   <div class="s-layout">
 
     <!-- NAV LATERAL -->
-    <aside class="s-nav">
+    <aside class="s-nav" aria-label="Navegación de configuración">
       <div class="s-nav-group">
         <div class="s-nav-label">Mi Cuenta</div>
         <button class="s-nav-item active" data-section="profile">
-          <span class="s-nav-icon">&#128100;</span> Mi Perfil
+          <span class="s-nav-icon" aria-hidden="true">&#128100;</span> Mi Perfil
         </button>
         <button class="s-nav-item" data-section="security">
-          <span class="s-nav-icon">&#128274;</span> Seguridad
+          <span class="s-nav-icon" aria-hidden="true">&#128274;</span> Seguridad
+        </button>
+        <button class="s-nav-item" data-section="appearance">
+          <span class="s-nav-icon" aria-hidden="true">&#127769;</span> Apariencia
         </button>
       </div>
 
@@ -49,17 +56,17 @@
           <span class="admin-label-badge">ADMIN</span> Administración
         </div>
         <button class="s-nav-item admin-item" data-section="users">
-          <span class="s-nav-icon">&#128101;</span> Gestión de Usuarios
+          <span class="s-nav-icon" aria-hidden="true">&#128101;</span> Gestión de Usuarios
         </button>
         <button class="s-nav-item admin-item" data-section="system">
-          <span class="s-nav-icon">&#128202;</span> Sistema
+          <span class="s-nav-icon" aria-hidden="true">&#128202;</span> Sistema
         </button>
       </div>
 
       <div class="s-nav-group">
         <div class="s-nav-label">Zona de Peligro</div>
         <button class="s-nav-item danger-item" data-section="account">
-          <span class="s-nav-icon">&#9888;</span> Cuenta
+          <span class="s-nav-icon" aria-hidden="true">&#9888;</span> Cuenta
         </button>
       </div>
     </aside>
@@ -112,7 +119,7 @@
       <!-- ── SEGURIDAD ──────────────────────────── -->
       <section id="section-security" class="s-section">
         <div class="s-section-header">
-          <h1>&#128274; Seguridad</h1>
+          <h2><span aria-hidden="true">&#128274;</span> Seguridad</h2>
           <p>Cambia tu contraseña de acceso</p>
         </div>
 
@@ -124,7 +131,7 @@
             </div>
             <div class="s-field">
               <label for="sec-new">Nueva Contraseña</label>
-              <input type="password" id="sec-new" placeholder="Mínimo 6 caracteres" required autocomplete="new-password" />
+              <input type="password" id="sec-new" placeholder="Mínimo 8 caracteres" minlength="8" required autocomplete="new-password" />
               <div class="password-strength" id="pw-strength"></div>
             </div>
             <div class="s-field">
@@ -146,6 +153,29 @@
             <li>Combina letras, números y símbolos</li>
             <li>No uses la misma contraseña en otros sitios</li>
           </ul>
+        </div>
+      </section>
+
+      <!-- ── APARIENCIA ──────────────────────────── -->
+      <section id="section-appearance" class="s-section">
+        <div class="s-section-header">
+          <h2><span aria-hidden="true">&#127769;</span> Apariencia</h2>
+          <p>Personaliza el aspecto visual de la aplicación</p>
+        </div>
+
+        <div class="s-card">
+          <div class="appearance-row">
+            <div>
+              <div class="appearance-label">Modo Oscuro</div>
+              <div class="appearance-desc">Cambia el tema a colores oscuros para reducir el cansancio visual</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="dark-mode-toggle" />
+              <span class="toggle-track">
+                <span class="toggle-thumb"></span>
+              </span>
+            </label>
+          </div>
         </div>
       </section>
 
@@ -223,7 +253,7 @@
       <!-- ── CUENTA / DANGER ZONE ──────────────── -->
       <section id="section-account" class="s-section">
         <div class="s-section-header">
-          <h1>&#9888; Cuenta</h1>
+          <h2><span aria-hidden="true">&#9888;</span> Cuenta</h2>
           <p>Acciones irreversibles sobre tu cuenta</p>
         </div>
 
@@ -238,12 +268,16 @@
           <div class="s-divider"></div>
           <form id="delete-account-form" class="s-form">
             <div class="s-field">
-              <label for="del-password">Confirma tu contraseña para continuar</label>
+              <label for="del-username-confirm">Escribe tu nombre de usuario para confirmar</label>
+              <input type="text" id="del-username-confirm" placeholder="tu_usuario" required autocomplete="off" />
+            </div>
+            <div class="s-field">
+              <label for="del-password">Contraseña actual</label>
               <input type="password" id="del-password" placeholder="••••••••" required autocomplete="current-password" />
             </div>
             <div class="s-error hidden" id="delete-error"></div>
             <div class="s-form-actions">
-              <button type="submit" class="s-btn s-btn-danger">Eliminar mi cuenta permanentemente</button>
+              <button type="submit" class="s-btn s-btn-danger" id="del-confirm-btn" disabled>Eliminar mi cuenta permanentemente</button>
             </div>
           </form>
         </div>
@@ -253,11 +287,11 @@
   </div>
 
   <!-- MODAL: Crear / Editar Usuario (Admin) -->
-  <div id="user-modal" class="s-modal-overlay hidden">
+  <div id="user-modal" class="s-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
     <div class="s-modal">
       <div class="s-modal-header">
         <h2 id="user-modal-title">Nuevo Usuario</h2>
-        <button class="s-modal-close" id="close-user-modal">&#10005;</button>
+        <button class="s-modal-close" id="close-user-modal" aria-label="Cerrar modal">&#10005;</button>
       </div>
       <form id="user-modal-form" class="s-form">
         <div class="s-field">
@@ -268,7 +302,7 @@
           <div class="s-field">
             <label for="um-password">Contraseña</label>
             <input type="password" id="um-password" placeholder="••••••••" />
-            <span class="field-hint" id="um-password-hint">Mínimo 6 caracteres</span>
+            <span class="field-hint" id="um-password-hint">Mínimo 8 caracteres</span>
           </div>
           <div class="s-field">
             <label for="um-role">Rol</label>
@@ -290,6 +324,7 @@
   <!-- TOAST -->
   <div id="s-toast" class="s-toast hidden"></div>
 
-  <script src="settings.js"></script>
+  <script src="settings.js" defer></script>
+  <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");</script>
 </body>
 </html>

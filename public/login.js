@@ -1,5 +1,5 @@
-// Si ya hay sesión activa, ir directo a la app
-const existing = localStorage.getItem("userToken");
+// Si ya hay sesión activa (userInfo en localStorage), ir directo a la app
+const existing = localStorage.getItem("userInfo");
 if (existing) window.location.replace("/");
 
 // ─── TAB SWITCH ───────────────────────────────────
@@ -14,6 +14,11 @@ function switchTab(tab) {
 }
 window.switchTab = switchTab;
 
+document.getElementById("tab-login").addEventListener("click",    () => switchTab("login"));
+document.getElementById("tab-register").addEventListener("click", () => switchTab("register"));
+document.getElementById("go-register").addEventListener("click",  () => switchTab("register"));
+document.getElementById("go-login").addEventListener("click",     () => switchTab("login"));
+
 // Mostrar tab según hash de URL (#register)
 if (window.location.hash === "#register") switchTab("register");
 
@@ -21,6 +26,7 @@ if (window.location.hash === "#register") switchTab("register");
 async function api(path, body) {
   const res = await fetch(`/api${path}`, {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
@@ -51,7 +57,7 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
 
   try {
     const data = await api("/auth/login", { username, password });
-    localStorage.setItem("userToken", data.token);
+    // El token viaja en HttpOnly cookie (gestionado por el navegador)
     localStorage.setItem("userInfo", JSON.stringify(data.user));
     window.location.replace("/");
   } catch (err) {
@@ -59,6 +65,45 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
     errEl.classList.remove("hidden");
     setLoading("login-submit", false);
   }
+});
+
+// ─── VALIDACION INLINE ────────────────────────────
+function validateField(input, condition, message) {
+  let hint = input.parentElement.querySelector(".field-hint-error");
+  if (!hint) {
+    hint = document.createElement("span");
+    hint.className = "field-hint-error";
+    hint.style.cssText = "display:block;font-size:0.78rem;margin-top:4px;color:#e74c3c;";
+    input.parentElement.appendChild(hint);
+  }
+  if (!condition) {
+    input.style.borderColor = "#e74c3c";
+    hint.textContent = message;
+  } else {
+    input.style.borderColor = "#2ecc71";
+    hint.textContent = "";
+  }
+}
+
+document.getElementById("r-username").addEventListener("blur", (e) => {
+  validateField(e.target, e.target.value.trim().length >= 3, "El usuario debe tener al menos 3 caracteres");
+});
+
+document.getElementById("r-password").addEventListener("blur", (e) => {
+  validateField(e.target, e.target.value.length >= 8, "La contraseña debe tener al menos 8 caracteres");
+});
+
+document.getElementById("r-confirm").addEventListener("blur", (e) => {
+  const pw = document.getElementById("r-password").value;
+  validateField(e.target, e.target.value === pw, "Las contraseñas no coinciden");
+});
+
+document.getElementById("l-username").addEventListener("blur", (e) => {
+  validateField(e.target, e.target.value.trim().length > 0, "El usuario es obligatorio");
+});
+
+document.getElementById("l-password").addEventListener("blur", (e) => {
+  validateField(e.target, e.target.value.length > 0, "La contraseña es obligatoria");
 });
 
 // ─── REGISTER ─────────────────────────────────────
@@ -71,6 +116,12 @@ document.getElementById("register-form").addEventListener("submit", async (e) =>
   const password = document.getElementById("r-password").value;
   const confirm  = document.getElementById("r-confirm").value;
 
+  if (password.length < 8) {
+    errEl.textContent = "La contraseña debe tener al menos 8 caracteres";
+    errEl.classList.remove("hidden");
+    return;
+  }
+
   if (password !== confirm) {
     errEl.textContent = "Las contraseñas no coinciden";
     errEl.classList.remove("hidden");
@@ -81,7 +132,6 @@ document.getElementById("register-form").addEventListener("submit", async (e) =>
 
   try {
     const data = await api("/auth/register", { username, password });
-    localStorage.setItem("userToken", data.token);
     localStorage.setItem("userInfo", JSON.stringify(data.user));
     window.location.replace("/");
   } catch (err) {

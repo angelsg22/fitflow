@@ -106,17 +106,15 @@ function getSelectedMuscleGroups(containerId) {
 }
 
 // ─── AUTH STATE ───────────────────────────────────
+// El token JWT viaja en HttpOnly cookie (no accesible por JS).
+// Solo guardamos userInfo (no sensible) en localStorage para la UI.
 const auth = {
-  get token() { return localStorage.getItem("userToken"); },
-  get user()  {
-    try { return JSON.parse(localStorage.getItem("userInfo")); } catch { return null; }
-  },
-  save(token, user) {
-    localStorage.setItem("userToken", token);
+  get user() { try { return JSON.parse(localStorage.getItem("userInfo")); } catch { return null; } },
+  save(token, refreshToken, user) {
+    // token y refreshToken los gestiona el navegador vía cookie automáticamente
     localStorage.setItem("userInfo", JSON.stringify(user));
   },
   clear() {
-    localStorage.removeItem("userToken");
     localStorage.removeItem("userInfo");
   }
 };
@@ -132,7 +130,9 @@ const state = {
 const views = {
   routines: document.getElementById("view-routines"),
   create:   document.getElementById("view-create"),
-  detail:   document.getElementById("view-detail")
+  detail:   document.getElementById("view-detail"),
+  progress: document.getElementById("view-progress"),
+  workout:  document.getElementById("view-workout")
 };
 
 const routinesGrid  = document.getElementById("routines-grid");
@@ -141,15 +141,30 @@ const exerciseModal = document.getElementById("exercise-modal");
 const toast         = document.getElementById("toast");
 
 // ─── API ──────────────────────────────────────────
-async function api(method, path, body) {
-  const headers = { "Content-Type": "application/json" };
-  if (auth.token) headers["Authorization"] = `Bearer ${auth.token}`;
-
+// Las cookies HttpOnly se envían automáticamente con credentials: "include"
+async function api(method, path, body, _isRetry = false) {
   const res = await fetch(`/api${path}`, {
     method,
-    headers,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined
   });
+
+  if (res.status === 401 && !_isRetry) {
+    // Intentar renovar con el refresh token (cookie enviada automáticamente)
+    try {
+      const rr = await fetch("/api/auth/refresh", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" }
+      });
+      if (rr.ok) return api(method, path, body, true);
+    } catch {}
+    auth.clear();
+    window.location.replace("/login");
+    return;
+  }
+
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || "Error en la solicitud");
@@ -176,6 +191,11 @@ function showView(name) {
 }
 
 
+document.getElementById("logo-btn").addEventListener("click", () => {
+  showView("routines");
+  loadRoutines();
+});
+
 document.getElementById("back-btn").addEventListener("click", () => {
   showView("routines");
   loadRoutines();
@@ -190,8 +210,9 @@ document.getElementById("cancel-create").addEventListener("click", () => {
 document.querySelectorAll(".sidebar-nav-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     showView(btn.dataset.view);
-    if (btn.dataset.view === "routines") loadRoutines();
-    if (btn.dataset.view === "create") renderMuscleGroupPicker("r-muscle-groups", []);
+    if (btn.dataset.view === "routines")  loadRoutines();
+    if (btn.dataset.view === "create")    renderMuscleGroupPicker("r-muscle-groups", []);
+    if (btn.dataset.view === "progress")  loadProgressView();
   });
 });
 
@@ -212,11 +233,22 @@ document.getElementById("sidebar-toggle").addEventListener("click", () => {
   isOpen ? closeSidebar() : openSidebar();
 });
 
-function openSidebar()  { sidebarEl.classList.add("open"); overlayEl.classList.add("open"); }
-function closeSidebar() { sidebarEl.classList.remove("open"); overlayEl.classList.remove("open"); }
+function openSidebar() {
+  sidebarEl.classList.add("open");
+  overlayEl.classList.add("open");
+  document.getElementById("sidebar-toggle").setAttribute("aria-expanded", "true");
+}
+function closeSidebar() {
+  sidebarEl.classList.remove("open");
+  overlayEl.classList.remove("open");
+  document.getElementById("sidebar-toggle").setAttribute("aria-expanded", "false");
+}
 
 // ─── LOGOUT ───────────────────────────────────────
-document.getElementById("sidebar-logout-btn").addEventListener("click", () => {
+document.getElementById("sidebar-logout-btn").addEventListener("click", async () => {
+  try {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+  } catch {}
   auth.clear();
   window.location.replace("/login");
 });
@@ -248,32 +280,48 @@ function getWeekDays() {
   });
 }
 
-function calendarKey() {
-  const u = auth.user;
-  return `trainedDays_${u._id || u.id || u.username}`;
+// Cache local de días entrenados (se carga desde la API al iniciar)
+let _trainedDaysCache = null;
+
+async function loadTrainedDays() {
+  try {
+    _trainedDaysCache = await api("GET", "/training-days"); // [{ date, routineName }]
+  } catch (e) {
+    console.error("Error cargando días entrenados:", e);
+    _trainedDaysCache = [];
+  }
 }
 
-function getTrainedDays() {
-  if (!auth.user) return [];
-  try { return JSON.parse(localStorage.getItem(calendarKey())) || []; } catch { return []; }
+// Devuelve array de strings "YYYY-MM-DD"
+function getTrainedDates() {
+  return (_trainedDaysCache || []).map(d => d.date);
 }
 
-function saveTrainedDay(dateStr) {
+// Devuelve el nombre de la rutina para una fecha, o "" si no hay
+function getRoutineForDay(dateStr) {
+  const entry = (_trainedDaysCache || []).find(d => d.date === dateStr);
+  return entry ? (entry.routineName || "") : "";
+}
+
+async function saveTrainedDay(dateStr, routineName = "") {
   if (!auth.user) return;
-  const days = getTrainedDays();
-  if (!days.includes(dateStr)) {
-    days.push(dateStr);
-    localStorage.setItem(calendarKey(), JSON.stringify(days));
+  try {
+    await api("POST", "/training-days", { date: dateStr, routineName });
+    if (!getTrainedDates().includes(dateStr)) {
+      _trainedDaysCache = [...(_trainedDaysCache || []), { date: dateStr, routineName }];
+    }
+  } catch (e) {
+    if (!e.message.includes("ya registrado")) throw e;
   }
 }
 
 function renderCalendar() {
   const calEl = document.getElementById("weekly-calendar");
-  if (!auth.token || !auth.user) { calEl.classList.add("hidden"); return; }
+  if (!auth.user) { calEl.classList.add("hidden"); return; }
   calEl.classList.remove("hidden");
 
   const week    = getWeekDays();
-  const trained = getTrainedDays();
+  const trained = getTrainedDates();
   const today   = todayStr();
 
   const row = document.getElementById("calendar-days-row");
@@ -294,6 +342,36 @@ function renderCalendar() {
   row.querySelectorAll("[data-open-cal]").forEach(el => {
     el.addEventListener("click", openFullCalendar);
   });
+  renderStreak();
+}
+
+// ─── STREAK ───────────────────────────────────────
+function calcStreak(days) {
+  if (!days || days.length === 0) return 0;
+  const set = new Set(days);
+  const d = new Date();
+  // Si hoy no está entrenado, empieza desde ayer
+  if (!set.has(todayStr())) d.setDate(d.getDate() - 1);
+  let streak = 0;
+  while (true) {
+    const str = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    if (!set.has(str)) break;
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+function renderStreak() {
+  const badge = document.getElementById("streak-badge");
+  if (!badge) return;
+  const streak = calcStreak(getTrainedDates());
+  if (streak >= 2) {
+    document.getElementById("streak-count").textContent = streak;
+    badge.classList.remove("hidden");
+  } else {
+    badge.classList.add("hidden");
+  }
 }
 
 // ─── FULL CALENDAR MODAL ──────────────────────────
@@ -305,15 +383,15 @@ let fcalDate = new Date(); // mes que se está mostrando
 function openFullCalendar() {
   fcalDate = new Date();
   renderFullCalendar();
-  document.getElementById("full-calendar-modal").classList.remove("hidden");
+  openModal("full-calendar-modal");
 }
 
 function closeFullCalendar() {
-  document.getElementById("full-calendar-modal").classList.add("hidden");
+  closeModal("full-calendar-modal");
 }
 
 function renderFullCalendar() {
-  const trained = getTrainedDays();
+  const trained = getTrainedDates();
   const today   = todayStr();
   const year    = fcalDate.getFullYear();
   const month   = fcalDate.getMonth();
@@ -338,13 +416,34 @@ function renderFullCalendar() {
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${year}-${String(month + 1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const isTrained = trained.includes(dateStr);
     let cls = "fcal-cell fcal-day-cell";
-    if (dateStr === today)           cls += " fcal-today";
-    if (trained.includes(dateStr))   cls += " fcal-trained";
-    cells += `<div class="${cls}">${d}</div>`;
+    if (dateStr === today) cls += " fcal-today";
+    if (isTrained)         cls += " fcal-trained fcal-trained-clickable";
+    cells += `<div class="${cls}" ${isTrained ? `data-fcal-date="${dateStr}"` : ""}>${d}</div>`;
   }
 
-  document.getElementById("fcal-grid").innerHTML = cells;
+  const grid = document.getElementById("fcal-grid");
+  grid.innerHTML = cells;
+
+  // Ocultar info al cambiar de mes
+  document.getElementById("fcal-day-info").classList.add("hidden");
+
+  // Click en día entrenado → mostrar info
+  grid.querySelectorAll(".fcal-trained-clickable").forEach(cell => {
+    cell.addEventListener("click", () => {
+      const ds = cell.dataset.fcalDate;
+      const routineName = getRoutineForDay(ds);
+      const [y, m, dNum] = ds.split("-");
+      const label = new Date(Number(y), Number(m) - 1, Number(dNum))
+        .toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+
+      document.getElementById("fcal-day-info-date").textContent = label;
+      document.getElementById("fcal-day-info-routine").textContent =
+        routineName ? `Rutina: ${routineName}` : "Entrenamiento libre";
+      document.getElementById("fcal-day-info").classList.remove("hidden");
+    });
+  });
 }
 
 document.getElementById("fcal-prev").addEventListener("click", () => {
@@ -367,13 +466,39 @@ document.getElementById("open-full-calendar").addEventListener("click", openFull
 
 document.getElementById("register-day-btn").addEventListener("click", () => {
   const today = todayStr();
-  if (getTrainedDays().includes(today)) {
+  if (getTrainedDates().includes(today)) {
     showToast("¡Ya registraste el entrenamiento de hoy!", "success");
     return;
   }
-  saveTrainedDay(today);
-  renderCalendar();
-  showToast("¡Entrenamiento registrado!");
+  openWorkoutLogModal();
+});
+
+function openWorkoutLogModal() {
+  const sel = document.getElementById("workout-log-select");
+  sel.innerHTML = '<option value="">Entrenamiento libre</option>';
+  (state.routines || []).forEach(r => {
+    const opt = document.createElement("option");
+    opt.value = r.name;
+    opt.textContent = r.name;
+    sel.appendChild(opt);
+  });
+  openModal("workout-log-modal");
+}
+
+document.getElementById("confirm-workout-log-btn").addEventListener("click", async () => {
+  const routineName = document.getElementById("workout-log-select").value;
+  closeModal("workout-log-modal");
+  try {
+    await saveTrainedDay(todayStr(), routineName);
+    renderCalendar();
+    showToast("¡Entrenamiento registrado!");
+  } catch {
+    showToast("Error al registrar el entrenamiento", "error");
+  }
+});
+
+document.getElementById("cancel-workout-log-btn").addEventListener("click", () => {
+  closeModal("workout-log-modal");
 });
 
 // ─── RENDER SIDEBAR STATES ────────────────────────
@@ -387,8 +512,8 @@ function renderUserPanel(user) {
   document.getElementById("auth-panel").classList.add("hidden");
   document.getElementById("user-panel").classList.remove("hidden");
 
-  document.getElementById("user-avatar-lg").textContent = user.username[0].toUpperCase();
-  document.getElementById("user-profile-name").textContent = user.username;
+  document.getElementById("user-avatar-lg").textContent = (user.username?.[0] ?? "?").toUpperCase();
+  document.getElementById("user-profile-name").textContent = user.username ?? "";
 
   const roleBadge = document.getElementById("user-role-badge");
   const adminBtn  = document.getElementById("btn-go-admin");
@@ -406,13 +531,16 @@ function renderUserPanel(user) {
 }
 
 // ─── SIDEBAR STATS ────────────────────────────────
-async function loadSidebarStats() {
+async function loadSidebarStats() { // eslint-disable-line
   try {
-    const routines = await api("GET", "/routines");
+    const res = await api("GET", "/routines");
+    const routines = res?.data ?? [];
     const totalExercises = routines.reduce((s, r) => s + r.exercises.length, 0);
     document.getElementById("ss-routines").textContent = routines.length;
     document.getElementById("ss-exercises").textContent = totalExercises;
-  } catch {}
+  } catch (e) {
+    console.error("Error cargando stats del sidebar:", e);
+  }
 }
 
 // ─── DIFFICULTY BADGE ─────────────────────────────
@@ -423,13 +551,30 @@ function difficultyBadge(d) {
 }
 
 // ─── LOAD ROUTINES ────────────────────────────────
+function skeletonCards(n = 3) {
+  return Array(n).fill(0).map(() => `
+    <div class="skeleton-card" aria-hidden="true">
+      <div class="skeleton skeleton-line h-20 w-60"></div>
+      <div class="skeleton skeleton-line w-80"></div>
+      <div class="skeleton skeleton-line w-40"></div>
+    </div>`).join("");
+}
+
 async function loadRoutines() {
   try {
-    routinesGrid.innerHTML = '<div class="loading">Cargando rutinas...</div>';
-    state.routines = await api("GET", "/routines");
+    routinesGrid.setAttribute("aria-busy", "true");
+    routinesGrid.innerHTML = skeletonCards(3);
+    const res = await api("GET", "/routines");
+    state.routines = res?.data ?? [];
+    routinesGrid.setAttribute("aria-busy", "false");
     renderRoutines();
   } catch (e) {
-    routinesGrid.innerHTML = `<div class="loading">Error: ${e.message}</div>`;
+    routinesGrid.setAttribute("aria-busy", "false");
+    const errDiv = document.createElement("div");
+    errDiv.className = "loading";
+    errDiv.textContent = `Error: ${e.message}`;
+    routinesGrid.innerHTML = "";
+    routinesGrid.appendChild(errDiv);
   }
 }
 
@@ -444,13 +589,19 @@ function renderRoutines() {
   if (filtered.length === 0) {
     routinesGrid.innerHTML = `
       <div class="empty-state">
-        <span>&#127947;</span>
-        ¡No se encontraron rutinas. Crea tu primera rutina!
+        <svg class="empty-svg" viewBox="0 0 110 74" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="5"  y="30" width="18" height="14" rx="7"  fill="var(--border)"/>
+          <rect x="87" y="30" width="18" height="14" rx="7"  fill="var(--border)"/>
+          <rect x="21" y="24" width="68" height="26" rx="9"  fill="var(--surface2)" stroke="var(--border)" stroke-width="2"/>
+          <rect x="14" y="18" width="15" height="38" rx="6"  fill="var(--border)"/>
+          <rect x="81" y="18" width="15" height="38" rx="6"  fill="var(--border)"/>
+        </svg>
+        <p>¡No se encontraron rutinas.<br>Crea tu primera rutina!</p>
       </div>`;
     return;
   }
 
-  routinesGrid.innerHTML = filtered.map(r => {
+  routinesGrid.innerHTML = filtered.map((r, i) => {
     const cardMuscles = r.muscleGroups && r.muscleGroups.length > 0
       ? `<div class="card-muscle-groups">
           ${r.muscleGroups.slice(0, 5).map(mgId => {
@@ -462,10 +613,13 @@ function renderRoutines() {
          </div>`
       : '';
     return `
-    <div class="routine-card" data-id="${r.id}">
+    <div class="routine-card" data-id="${r.id}" style="--card-delay:${i * 0.06}s">
       <div class="card-header">
         <div class="card-title">${escHtml(r.name)}</div>
-        <button class="card-delete" data-id="${r.id}" title="Eliminar rutina">&#10005;</button>
+        <div class="card-actions">
+          <button class="card-duplicate" data-id="${r.id}" title="Duplicar rutina">&#10697;</button>
+          <button class="card-delete" data-id="${r.id}" title="Eliminar rutina">&#10005;</button>
+        </div>
       </div>
       <div class="card-desc">${escHtml(r.description || "Sin descripción.")}</div>
       <div class="card-meta">
@@ -484,6 +638,20 @@ function renderRoutines() {
     card.addEventListener("click", (e) => {
       if (e.target.closest(".card-delete")) return;
       openDetail(card.dataset.id);
+    });
+  });
+
+  routinesGrid.querySelectorAll(".card-duplicate").forEach(btn => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      try {
+        const copy = await api("POST", `/routines/${btn.dataset.id}/duplicate`);
+        showToast("¡Rutina duplicada!");
+        loadRoutines();
+        loadSidebarStats();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
     });
   });
 
@@ -515,7 +683,11 @@ async function openDetail(id) {
     const routine = await api("GET", `/routines/${id}`);
     renderDetail(routine);
   } catch (e) {
-    detailContent.innerHTML = `<div class="loading">Error: ${e.message}</div>`;
+    const errDiv = document.createElement("div");
+    errDiv.className = "loading";
+    errDiv.textContent = `Error: ${e.message}`;
+    detailContent.innerHTML = "";
+    detailContent.appendChild(errDiv);
   }
 }
 
@@ -542,6 +714,7 @@ function renderDetail(routine) {
       <div class="detail-header-top">
         <h1 class="detail-title">${escHtml(routine.name)}</h1>
         <button class="btn btn-ghost btn-sm" id="edit-routine-btn">&#9998; Editar Rutina</button>
+        <button class="btn btn-primary btn-sm" id="start-workout-btn">&#9654; Iniciar Entrenamiento</button>
       </div>
       <p class="detail-desc">${escHtml(routine.description || "Sin descripción.")}</p>
       <div class="detail-meta">
@@ -559,7 +732,10 @@ function renderDetail(routine) {
     <div class="exercises-section">
       <div class="exercises-header">
         <h2>Ejercicios</h2>
-        <button class="btn btn-primary btn-sm" id="add-exercise-btn">+ Agregar Ejercicio</button>
+        <div class="exercises-header-actions">
+          <input type="text" id="exercise-search" class="exercise-search-input" placeholder="&#128269; Buscar ejercicio..." />
+          <button class="btn btn-primary btn-sm" id="add-exercise-btn">+ Agregar Ejercicio</button>
+        </div>
       </div>
       <div class="exercise-list" id="exercise-list">
         ${renderExerciseList(routine.exercises)}
@@ -569,7 +745,15 @@ function renderDetail(routine) {
 
   document.getElementById("add-exercise-btn").addEventListener("click", openExerciseModal);
   document.getElementById("edit-routine-btn").addEventListener("click", () => openEditRoutineModal(routine));
+  document.getElementById("start-workout-btn").addEventListener("click", () => startWorkout(routine));
   attachExerciseDeleteListeners(routine.id);
+
+  document.getElementById("exercise-search").addEventListener("input", (e) => {
+    const q = e.target.value.toLowerCase();
+    const filtered = routine.exercises.filter(ex => ex.name.toLowerCase().includes(q));
+    document.getElementById("exercise-list").innerHTML = renderExerciseList(filtered);
+    attachExerciseDeleteListeners(routine.id);
+  });
 }
 
 function renderExerciseList(exercises) {
@@ -589,6 +773,8 @@ function renderExerciseList(exercises) {
         <div class="exercise-stat"><strong>${ex.rest}s</strong><span>Descanso</span></div>
         <div class="exercise-stat"><strong>${ex.weight || 0}kg</strong><span>Peso</span></div>
       </div>
+      <button class="exercise-log-btn" data-ex-id="${ex.id}" data-ex-name="${escHtml(ex.name)}" data-routine-id="${state.currentRoutineId}" title="Registrar peso">&#43;</button>
+      <button class="exercise-chart-btn" data-ex-id="${ex.id}" data-ex-name="${escHtml(ex.name)}" title="Ver progreso de peso">&#128200;</button>
       <button class="exercise-delete" data-ex-id="${ex.id}" title="Eliminar ejercicio">&#10005;</button>
     </div>
   `).join("");
@@ -612,7 +798,23 @@ function attachExerciseDeleteListeners(routineId) {
   document.querySelectorAll(".exercise-item-clickable").forEach(item => {
     item.addEventListener("click", (e) => {
       if (e.target.closest(".exercise-delete")) return;
+      if (e.target.closest(".exercise-chart-btn")) return;
+      if (e.target.closest(".exercise-log-btn")) return;
       openEditExerciseModal(item.dataset.exId, routineId);
+    });
+  });
+
+  document.querySelectorAll(".exercise-chart-btn").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openProgressModal(btn.dataset.exId, btn.dataset.exName);
+    });
+  });
+
+  document.querySelectorAll(".exercise-log-btn").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openManualWeightModal(btn.dataset.exId, btn.dataset.exName, btn.dataset.routineId);
     });
   });
 }
@@ -620,11 +822,11 @@ function attachExerciseDeleteListeners(routineId) {
 // ─── EXERCISE MODAL ───────────────────────────────
 function openExerciseModal() {
   document.getElementById("exercise-form").reset();
-  exerciseModal.classList.remove("hidden");
+  openModal("exercise-modal");
 }
 
 function closeExerciseModal() {
-  exerciseModal.classList.add("hidden");
+  closeModal("exercise-modal");
 }
 
 document.getElementById("cancel-exercise").addEventListener("click", closeExerciseModal);
@@ -670,11 +872,11 @@ function openEditExerciseModal(exId, routineId) {
 
   editExerciseModal.dataset.exId      = exId;
   editExerciseModal.dataset.routineId = routineId;
-  editExerciseModal.classList.remove("hidden");
+  openModal("edit-exercise-modal");
 }
 
 function closeEditExerciseModal() {
-  editExerciseModal.classList.add("hidden");
+  closeModal("edit-exercise-modal");
 }
 
 document.getElementById("cancel-edit-exercise").addEventListener("click", closeEditExerciseModal);
@@ -739,11 +941,11 @@ function openEditRoutineModal(routine) {
   document.getElementById("er-duration").value   = routine.duration || 30;
   renderMuscleGroupPicker("er-muscle-groups", routine.muscleGroups || []);
   editRoutineModal.dataset.routineId = routine.id;
-  editRoutineModal.classList.remove("hidden");
+  openModal("edit-routine-modal");
 }
 
 function closeEditRoutineModal() {
-  editRoutineModal.classList.add("hidden");
+  closeModal("edit-routine-modal");
 }
 
 document.getElementById("cancel-edit-routine").addEventListener("click", closeEditRoutineModal);
@@ -773,22 +975,510 @@ document.getElementById("edit-routine-form").addEventListener("submit", async (e
   }
 });
 
+// ─── GLOBAL PROGRESS VIEW ─────────────────────────
+const progressMiniCharts = [];
+
+async function loadProgressView() {
+  const container = document.getElementById("progress-content");
+  container.innerHTML = '<div class="loading">Cargando progreso...</div>';
+
+  // Destruir mini charts anteriores
+  progressMiniCharts.forEach(c => c.destroy());
+  progressMiniCharts.length = 0;
+
+  try {
+    const logs = await api("GET", "/weight-logs");
+    if (logs.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <span>&#128200;</span>
+          Aún no hay registros de peso. Edita un ejercicio o usa el botón "+" para empezar.
+        </div>`;
+      return;
+    }
+
+    // Agrupar por ejercicio
+    const byExercise = {};
+    logs.forEach(l => {
+      const key = l.exerciseId;
+      if (!byExercise[key]) byExercise[key] = { name: l.exerciseName, logs: [] };
+      byExercise[key].logs.push(l);
+    });
+
+    container.innerHTML = `<div class="progress-grid" id="progress-grid"></div>`;
+    const grid = document.getElementById("progress-grid");
+
+    Object.entries(byExercise).forEach(([exId, { name, logs: exLogs }], idx) => {
+      const sorted  = [...exLogs].sort((a, b) => new Date(a.date) - new Date(b.date));
+      const weights = sorted.map(l => l.weight);
+      const labels  = sorted.map(l => new Date(l.date).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" }));
+      const diff    = +(weights[weights.length - 1] - weights[0]).toFixed(1);
+      const sign    = diff >= 0 ? "+" : "";
+      const trendCls = diff >= 0 ? "chart-positive" : "chart-negative";
+
+      const card = document.createElement("div");
+      card.className = "progress-card";
+      card.innerHTML = `
+        <div class="progress-card-header">
+          <span class="progress-card-name">${escHtml(name)}</span>
+          <span class="progress-card-diff ${trendCls}">${sign}${diff} kg</span>
+          <button class="progress-card-delete" data-ex-id="${exId}" title="Borrar todo el progreso">&#10005;</button>
+        </div>
+        <canvas id="mini-chart-${idx}" height="80"></canvas>
+        <div class="progress-card-footer">
+          <span>Inicio: <strong>${weights[0]} kg</strong></span>
+          <span>Actual: <strong>${weights[weights.length - 1]} kg</strong></span>
+          <span>Máx: <strong>${Math.max(...weights)} kg</strong></span>
+        </div>
+      `;
+      grid.appendChild(card);
+
+      const chart = new Chart(document.getElementById(`mini-chart-${idx}`).getContext("2d"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{ data: weights, borderColor: "#2e9e5b", backgroundColor: "rgba(46,158,91,0.1)",
+            pointRadius: 3, tension: 0.3, fill: true, borderWidth: 2 }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw} kg` } } },
+          scales: { x: { ticks: { font: { size: 10 } } }, y: { ticks: { font: { size: 10 }, callback: v => `${v}kg` } } }
+        }
+      });
+      progressMiniCharts.push(chart);
+    });
+  } catch (e) {
+    const errDiv = document.createElement("div");
+    errDiv.className = "loading";
+    errDiv.textContent = `Error: ${e.message}`;
+    container.innerHTML = "";
+    container.appendChild(errDiv);
+  }
+}
+
+document.getElementById("progress-content").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".progress-card-delete");
+  if (!btn) return;
+  if (!confirm("¿Borrar todo el progreso de este ejercicio? Esta acción no se puede deshacer.")) return;
+  try {
+    await api("DELETE", `/weight-logs/exercise/${btn.dataset.exId}`);
+    loadProgressView();
+  } catch (err) {
+    showToast(err.message || "Error al borrar el progreso", "error");
+  }
+});
+
+// ─── MANUAL WEIGHT LOG MODAL ──────────────────────
+const manualWeightModal = document.getElementById("manual-weight-modal");
+let _manualWeightCtx = null;
+
+function openManualWeightModal(exId, exName, routineId) {
+  document.getElementById("manual-weight-title").textContent = `Registrar peso: ${exName}`;
+  document.getElementById("manual-weight-input").value = "";
+  manualWeightModal.dataset.exId      = exId;
+  manualWeightModal.dataset.exName    = exName;
+  manualWeightModal.dataset.routineId = routineId;
+  openModal("manual-weight-modal");
+}
+
+function closeManualWeightModal() {
+  closeModal("manual-weight-modal");
+}
+
+document.getElementById("cancel-manual-weight").addEventListener("click", closeManualWeightModal);
+manualWeightModal.addEventListener("click", (e) => { if (e.target === manualWeightModal) closeManualWeightModal(); });
+
+document.getElementById("manual-weight-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const weight = parseFloat(document.getElementById("manual-weight-input").value);
+  if (!weight || weight <= 0) return;
+  const { exId, exName, routineId } = manualWeightModal.dataset;
+  try {
+    await api("POST", "/weight-logs", { exerciseName: exName, routineId, exerciseId: exId, weight });
+    closeManualWeightModal();
+    showToast("¡Peso registrado!");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+});
+
+// ─── WEIGHT PROGRESS CHART ────────────────────────
+let weightChart = null;
+const progressModal = document.getElementById("weight-progress-modal");
+
+async function openProgressModal(exId, exName) {
+  progressModal.dataset.exId = exId;
+  document.getElementById("chart-modal-title").textContent = `Progreso: ${exName}`;
+  document.getElementById("weight-log-list").innerHTML = '<p class="no-logs">Cargando...</p>';
+  if (weightChart) { weightChart.destroy(); weightChart = null; }
+  openModal("weight-progress-modal");
+
+  try {
+    const logs = await api("GET", `/weight-logs?exerciseId=${exId}`);
+    renderProgressChart(logs);
+  } catch {
+    showToast("Error al cargar el progreso", "error");
+    closeModal("weight-progress-modal");
+  }
+}
+
+function renderProgressChart(logs) {
+  const canvas  = document.getElementById("weight-chart");
+  const logList = document.getElementById("weight-log-list");
+
+  if (logs.length === 0) {
+    canvas.style.display = "none";
+    logList.innerHTML = '<p class="no-logs">Aún no hay registros. Edita el ejercicio y cambia el peso para empezar a registrar tu progreso.</p>';
+    return;
+  }
+
+  canvas.style.display = "block";
+  const labels  = logs.map(l => new Date(l.date).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "2-digit" }));
+  const weights = logs.map(l => l.weight);
+
+  weightChart = new Chart(canvas.getContext("2d"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Peso (kg)",
+        data: weights,
+        borderColor: "#2e9e5b",
+        backgroundColor: "rgba(46,158,91,0.1)",
+        pointBackgroundColor: "#2e9e5b",
+        pointRadius: 5,
+        tension: 0.3,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { ticks: { callback: v => `${v} kg` } }
+      }
+    }
+  });
+
+  const max   = Math.max(...weights);
+  const cur   = weights[weights.length - 1];
+  const diff  = +(cur - weights[0]).toFixed(1);
+  const sign  = diff >= 0 ? "+" : "";
+
+  logList.innerHTML = `
+    <div class="chart-summary">
+      <div class="chart-stat"><strong>${max} kg</strong><span>Máximo</span></div>
+      <div class="chart-stat"><strong>${cur} kg</strong><span>Actual</span></div>
+      <div class="chart-stat ${diff >= 0 ? "chart-positive" : "chart-negative"}">
+        <strong>${sign}${diff} kg</strong><span>Progreso total</span>
+      </div>
+    </div>
+    <div class="weight-log-entries">
+      ${[...logs].reverse().map(l => `
+        <div class="weight-log-entry">
+          <span class="log-date">${new Date(l.date).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span>
+          <span class="log-weight">${l.weight} kg</span>
+          <button class="log-delete-btn" data-log-id="${l._id}" title="Eliminar registro">&#10005;</button>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function closeProgressModal() {
+  closeModal("weight-progress-modal");
+  if (weightChart) { weightChart.destroy(); weightChart = null; }
+}
+
+document.getElementById("close-chart-modal").addEventListener("click", closeProgressModal);
+progressModal.addEventListener("click", (e) => {
+  if (e.target === progressModal) closeProgressModal();
+});
+
+document.getElementById("weight-log-list").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".log-delete-btn");
+  if (!btn) return;
+  if (!confirm("¿Eliminar este registro de peso?")) return;
+  try {
+    await api("DELETE", `/weight-logs/${btn.dataset.logId}`);
+    const exId = progressModal.dataset.exId;
+    const logs = await api("GET", `/weight-logs?exerciseId=${exId}`);
+    if (weightChart) { weightChart.destroy(); weightChart = null; }
+    renderProgressChart(logs);
+  } catch (err) {
+    showToast(err.message || "Error al eliminar el registro", "error");
+  }
+});
+
+// ─── WORKOUT MODE ─────────────────────────────────
+const workout = {
+  routine:      null,
+  exIndex:      0,
+  setIndex:     0,
+  resting:      false,
+  restTimer:    null,
+  restRemaining: 0,
+  restTotal:    0
+};
+
+function startWorkout(routine) {
+  if (routine.exercises.length === 0) {
+    showToast("Añade ejercicios antes de iniciar el entrenamiento", "error");
+    return;
+  }
+  workout.routine   = routine;
+  workout.exIndex   = 0;
+  workout.setIndex  = 0;
+  workout.resting   = false;
+  clearInterval(workout.restTimer);
+  showView("workout");
+  renderWorkout();
+}
+
+function renderWorkout() {
+  const container = document.getElementById("workout-container");
+  const exercises = workout.routine.exercises;
+  const ex        = exercises[workout.exIndex];
+  const totalEx   = exercises.length;
+  const totalSets = ex.sets;
+  const curSet    = workout.setIndex + 1;
+  const pctEx     = Math.round((workout.exIndex / totalEx) * 100);
+
+  container.innerHTML = `
+    <div class="workout-wrap">
+      <div class="workout-top">
+        <button class="workout-abandon-btn" id="workout-abandon">&#10005; Abandonar</button>
+        <div class="workout-overall-progress">
+          <span>Ejercicio ${workout.exIndex + 1} de ${totalEx}</span>
+          <div class="workout-prog-bar"><div class="workout-prog-fill" style="width:${pctEx}%"></div></div>
+        </div>
+      </div>
+
+      <div class="workout-card">
+        <div class="workout-ex-number">Ejercicio ${workout.exIndex + 1}/${totalEx}</div>
+        <div class="workout-ex-name">${escHtml(ex.name)}</div>
+        ${ex.notes ? `<div class="workout-ex-notes">${escHtml(ex.notes)}</div>` : ""}
+
+        <div class="workout-sets-row">
+          ${Array.from({ length: totalSets }, (_, i) => `
+            <div class="workout-set-dot ${i < workout.setIndex ? "done" : i === workout.setIndex ? "active" : ""}"></div>
+          `).join("")}
+        </div>
+        <div class="workout-set-label">Serie ${curSet} de ${totalSets}</div>
+
+        <div class="workout-stats">
+          <div class="workout-stat"><strong>${ex.reps}</strong><span>Reps</span></div>
+          <div class="workout-stat"><strong>${ex.weight || 0} kg</strong><span>Peso</span></div>
+          <div class="workout-stat"><strong>${ex.rest}s</strong><span>Descanso</span></div>
+        </div>
+
+        ${workout.resting
+          ? `<div class="workout-rest-block">
+               <div class="workout-rest-label">Descansando...</div>
+               <div class="circular-timer">
+                 <svg viewBox="0 0 80 80"><circle class="timer-bg" cx="40" cy="40" r="34"/><circle class="timer-fill" id="timer-circle" cx="40" cy="40" r="34" style="stroke-dasharray:213.6;stroke-dashoffset:${(213.6*(1-workout.restRemaining/Math.max(workout.restTotal,1))).toFixed(1)}"/></svg>
+                 <span class="timer-text" id="rest-timer">${workout.restRemaining}s</span>
+               </div>
+               <button class="btn btn-ghost btn-sm" id="skip-rest-btn">Saltar descanso</button>
+             </div>`
+          : `<button class="btn btn-primary workout-done-btn" id="set-done-btn">
+               &#10003; Serie ${curSet} completada
+             </button>`
+        }
+      </div>
+    </div>
+  `;
+
+  document.getElementById("workout-abandon").addEventListener("click", () => {
+    clearInterval(workout.restTimer);
+    showView("detail");
+  });
+
+  if (!workout.resting) {
+    document.getElementById("set-done-btn").addEventListener("click", onSetDone);
+  } else {
+    document.getElementById("skip-rest-btn").addEventListener("click", () => {
+      clearInterval(workout.restTimer);
+      workout.resting = false;
+      advanceWorkout();
+    });
+  }
+}
+
+function onSetDone() {
+  const ex = workout.routine.exercises[workout.exIndex];
+  workout.setIndex++;
+
+  const allSetsDone = workout.setIndex >= ex.sets;
+  const lastExercise = workout.exIndex >= workout.routine.exercises.length - 1;
+
+  if (allSetsDone && lastExercise) {
+    finishWorkout();
+    return;
+  }
+
+  if (ex.rest > 0 && !allSetsDone) {
+    startRestTimer(ex.rest, advanceWorkout);
+  } else if (ex.rest > 0 && allSetsDone) {
+    startRestTimer(ex.rest, advanceWorkout);
+  } else {
+    advanceWorkout();
+  }
+}
+
+function advanceWorkout() {
+  const ex = workout.routine.exercises[workout.exIndex];
+  if (workout.setIndex >= ex.sets) {
+    workout.exIndex++;
+    workout.setIndex = 0;
+  }
+  if (workout.exIndex >= workout.routine.exercises.length) {
+    finishWorkout();
+    return;
+  }
+  renderWorkout();
+}
+
+function startRestTimer(seconds, onDone) {
+  workout.resting       = true;
+  workout.restRemaining = seconds;
+  workout.restTotal     = seconds;
+  renderWorkout();
+
+  workout.restTimer = setInterval(() => {
+    workout.restRemaining--;
+    const timerEl = document.getElementById("rest-timer");
+    if (timerEl) timerEl.textContent = `${workout.restRemaining}s`;
+    const circle = document.getElementById("timer-circle");
+    if (circle) {
+      const pct = workout.restRemaining / workout.restTotal;
+      circle.style.strokeDashoffset = (213.6 * (1 - pct)).toFixed(1);
+    }
+    if (workout.restRemaining <= 0) {
+      clearInterval(workout.restTimer);
+      workout.resting = false;
+      onDone();
+    }
+  }, 1000);
+}
+
+async function finishWorkout() {
+  clearInterval(workout.restTimer);
+  const container = document.getElementById("workout-container");
+  container.innerHTML = `
+    <div class="workout-wrap">
+      <div class="workout-finish-card">
+        <div class="workout-finish-icon">&#127942;</div>
+        <h2>¡Entrenamiento completado!</h2>
+        <p>${workout.routine.name}</p>
+        <p class="workout-finish-sub">${workout.routine.exercises.length} ejercicios · ${workout.routine.exercises.reduce((s, e) => s + e.sets, 0)} series totales</p>
+        <button class="btn btn-primary" id="finish-workout-btn">Volver a la rutina</button>
+      </div>
+    </div>
+  `;
+  document.getElementById("finish-workout-btn").addEventListener("click", () => {
+    showView("detail");
+  });
+
+  // Auto-registrar el día como entrenado
+  try {
+    await saveTrainedDay(todayStr(), workout.routine.name || "");
+    renderCalendar();
+    showToast("¡Día de entrenamiento registrado!");
+  } catch (e) {
+    console.error("Error registrando día de entrenamiento:", e);
+  }
+}
+
+// ─── FOCUS TRAP ───────────────────────────────────
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+function trapFocus(modalEl) {
+  const focusable = Array.from(modalEl.querySelectorAll(FOCUSABLE));
+  if (!focusable.length) return () => {};
+  const first = focusable[0];
+  const last  = focusable[focusable.length - 1];
+  first.focus();
+
+  function onKeyDown(e) {
+    if (e.key !== "Tab") return;
+    if (e.shiftKey) {
+      if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+    } else {
+      if (document.activeElement === last)  { e.preventDefault(); first.focus(); }
+    }
+  }
+  modalEl.addEventListener("keydown", onKeyDown);
+  return () => modalEl.removeEventListener("keydown", onKeyDown);
+}
+
+function openModal(modalId) {
+  const modal = document.getElementById(modalId);
+  modal.classList.remove("hidden");
+  modal._prevFocus = document.activeElement;
+  modal._removeTrap = trapFocus(modal);
+  document.addEventListener("keydown", _escCloseModal);
+}
+
+function closeModal(modalId) {
+  const modal = document.getElementById(modalId);
+  modal.classList.add("hidden");
+  if (modal._removeTrap) modal._removeTrap();
+  if (modal._prevFocus)  modal._prevFocus.focus();
+  document.removeEventListener("keydown", _escCloseModal);
+}
+
+function _escCloseModal(e) {
+  if (e.key !== "Escape") return;
+  const open = document.querySelector('.modal-overlay:not(.hidden)');
+  if (open) closeModal(open.id);
+}
+
 // ─── UTILS ────────────────────────────────────────
 function escHtml(str) {
   return String(str)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
+
+// ─── APPLY SAVED THEME ────────────────────────────
+if (localStorage.getItem("theme") === "dark") document.body.classList.add("dark");
 
 // ─── INIT ─────────────────────────────────────────
-const savedUser = auth.user;
-if (savedUser && auth.token) {
-  renderUserPanel(savedUser);
-  loadSidebarStats();
-} else {
-  auth.clear();
-  renderAuthPanel();
+async function initApp() {
+  const savedUser = auth.user;
+
+  if (savedUser) {
+    // Verificar que la sesión sigue activa haciendo una llamada silenciosa
+    try {
+      const check = await fetch("/api/routines?limit=1", { credentials: "include" });
+      if (check.status === 401) {
+        // Cookie expirada — intentar refresh automático
+        const rr = await fetch("/api/auth/refresh", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" }
+        });
+        if (!rr.ok) {
+          auth.clear();
+          renderAuthPanel();
+          loadRoutines();
+          renderMuscleGroupPicker("r-muscle-groups", []);
+          return;
+        }
+      }
+    } catch { /* red caída, continúa como guest */ }
+
+    renderUserPanel(savedUser);
+    loadSidebarStats();
+    loadTrainedDays().then(() => renderCalendar());
+  } else {
+    renderAuthPanel();
+  }
+
+  loadRoutines();
+  renderMuscleGroupPicker("r-muscle-groups", []);
 }
 
-loadRoutines();
-renderMuscleGroupPicker("r-muscle-groups", []);
+initApp();

@@ -1,2 +1,27 @@
+# Dependencias
 node_modules/
+
+# Variables de entorno y secretos
 .env
+.env.*
+!.env.example
+admin_credentials.txt
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/
+.idea/
+*.suo
+*.swp
+
+# Cobertura de tests
+coverage/

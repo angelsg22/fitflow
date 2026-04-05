@@ -81,7 +81,8 @@ body {
 }
 
 .brand-icon {
-  font-size: 2rem;
+  width: 36px;
+  height: 36px;
   filter: drop-shadow(0 0 10px rgba(255,255,255,0.5));
 }
 

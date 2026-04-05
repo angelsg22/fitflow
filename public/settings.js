@@ -1,22 +1,23 @@
 // ─── AUTH GUARD ───────────────────────────────────
-const token = localStorage.getItem("userToken");
+// El token viaja en HttpOnly cookie. Solo necesitamos userInfo para la UI.
 let user;
 try { user = JSON.parse(localStorage.getItem("userInfo")); } catch {}
 
-if (!token || !user) {
+if (!user) {
   window.location.replace("/login");
   throw new Error("No auth");
 }
 
 // ─── API ──────────────────────────────────────────
 async function api(method, path, body) {
-  const headers = { "Content-Type": "application/json", "Authorization": `Bearer ${token}` };
   const res = await fetch(`/api${path}`, {
-    method, headers,
+    method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) { localStorage.removeItem("userToken"); localStorage.removeItem("userInfo"); window.location.replace("/login"); throw new Error("Sesión expirada"); }
+  if (res.status === 401) { localStorage.removeItem("userInfo"); window.location.replace("/login"); throw new Error("Sesión expirada"); }
   if (!res.ok) throw new Error(data.error || "Error en la solicitud");
   return data;
 }
@@ -36,12 +37,12 @@ function hideError(id)        { document.getElementById(id).classList.add("hidde
 function showSuccess(id, msg) { const el = document.getElementById(id); el.textContent = msg; el.classList.remove("hidden"); setTimeout(() => el.classList.add("hidden"), 4000); }
 
 // ─── INIT HEADER ──────────────────────────────────
-document.getElementById("s-chip-avatar").textContent = user.username[0].toUpperCase();
-document.getElementById("s-chip-name").textContent   = user.username;
+document.getElementById("s-chip-avatar").textContent = (user.username?.[0] ?? "?").toUpperCase();
+document.getElementById("s-chip-name").textContent   = user.username ?? "";
 
 // ─── INIT PROFILE SECTION ─────────────────────────
-document.getElementById("profile-avatar").textContent      = user.username[0].toUpperCase();
-document.getElementById("profile-display-name").textContent = user.username;
+document.getElementById("profile-avatar").textContent      = (user.username?.[0] ?? "?").toUpperCase();
+document.getElementById("profile-display-name").textContent = user.username ?? "";
 document.getElementById("p-username").value = user.username;
 document.getElementById("p-role").value     = user.role === "admin" ? "Administrador" : "Usuario";
 document.getElementById("p-since").value    = user.createdAt
@@ -89,8 +90,7 @@ document.getElementById("profile-form").addEventListener("submit", async (e) => 
 
   try {
     const data = await api("PUT", "/auth/profile", { username });
-    // Actualizar localStorage con nuevo token y datos
-    localStorage.setItem("userToken", data.token);
+    // El nuevo token llega vía cookie; solo actualizamos userInfo en localStorage
     localStorage.setItem("userInfo", JSON.stringify(data.user));
     user = data.user;
 
@@ -113,8 +113,8 @@ document.getElementById("sec-new").addEventListener("input", (e) => {
   const pw = e.target.value;
   const bars = document.getElementById("pw-strength");
   let strength = 0;
-  if (pw.length >= 6)  strength++;
-  if (pw.length >= 10) strength++;
+  if (pw.length >= 8)  strength++;
+  if (pw.length >= 12) strength++;
   if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) strength++;
   if (/[^A-Za-z0-9]/.test(pw)) strength++;
 
@@ -154,10 +154,18 @@ async function loadUsersTable() {
   const tbody = document.getElementById("users-table-body");
   tbody.innerHTML = '<tr class="loading-row"><td colspan="4">Cargando usuarios...</td></tr>';
   try {
-    usersData = await api("GET", "/admin/users");
+    const res = await api("GET", "/admin/users");
+    usersData = res.data || [];
     renderUsersTable(usersData);
   } catch (err) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="4">Error: ${err.message}</td></tr>`;
+    const td = document.createElement("td");
+    td.colSpan = 4;
+    td.textContent = `Error: ${err.message}`;
+    const tr = document.createElement("tr");
+    tr.className = "empty-row";
+    tr.appendChild(td);
+    tbody.innerHTML = "";
+    tbody.appendChild(tr);
   }
 }
 
@@ -185,13 +193,22 @@ function renderUsersTable(list) {
       <td style="color:var(--text-muted);font-size:0.82rem;">${formatDate(u.createdAt)}</td>
       <td>
         <div class="action-row">
-          <button class="s-btn s-btn-ghost s-btn-sm" onclick="openEditUser('${u.id}')">&#9998; Editar</button>
-          <button class="s-btn s-btn-ghost s-btn-sm" style="color:var(--red)" onclick="deleteUser('${u.id}','${escHtml(u.username)}')" ${u.id === user.id ? "disabled title='No puedes eliminarte a ti mismo'" : ""}>&#128465;</button>
+          <button class="s-btn s-btn-ghost s-btn-sm" data-action="edit" data-id="${escHtml(u.id)}">&#9998; Editar</button>
+          <button class="s-btn s-btn-ghost s-btn-sm" style="color:var(--red)" data-action="delete" data-id="${escHtml(u.id)}" data-username="${escHtml(u.username)}" ${u.id === user.id ? "disabled title='No puedes eliminarte a ti mismo'" : ""}>&#128465;</button>
         </div>
       </td>
     </tr>
   `).join("");
 }
+
+// Delegación de eventos para botones de la tabla de usuarios
+document.getElementById("users-table-body").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn || btn.disabled) return;
+  const { action, id, username } = btn.dataset;
+  if (action === "edit")   openEditUser(id);
+  if (action === "delete") deleteUser(id, username);
+});
 
 // Buscar usuarios
 document.getElementById("users-search").addEventListener("input", (e) => {
@@ -206,7 +223,7 @@ document.getElementById("open-new-user-btn").addEventListener("click", () => {
   document.getElementById("user-modal-submit").textContent  = "Crear Usuario";
   document.getElementById("um-username").disabled           = false;
   document.getElementById("um-password").required           = true;
-  document.getElementById("um-password-hint").textContent   = "Mínimo 6 caracteres";
+  document.getElementById("um-password-hint").textContent   = "Mínimo 8 caracteres";
   document.getElementById("user-modal-form").reset();
   document.getElementById("user-modal-error").classList.add("hidden");
   document.getElementById("user-modal").classList.remove("hidden");
@@ -228,7 +245,6 @@ function openEditUser(id) {
   document.getElementById("user-modal-error").classList.add("hidden");
   document.getElementById("user-modal").classList.remove("hidden");
 }
-window.openEditUser = openEditUser;
 
 // Cerrar modal
 function closeUserModal() { document.getElementById("user-modal").classList.add("hidden"); editingUserId = null; }
@@ -275,7 +291,6 @@ async function deleteUser(id, username) {
     toast(err.message, "error");
   }
 }
-window.deleteUser = deleteUser;
 
 // ─── SISTEMA (ADMIN) ──────────────────────────────
 async function loadSystemStats() {
@@ -298,8 +313,9 @@ function renderBarChart(id, data, total) {
   el.innerHTML = '<div class="bar-group">' +
     [...data].sort((a,b)=>b.count-a.count).map(item => {
       const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
+      const label = escHtml(labels[item._id] || item._id || "Sin categoría");
       return `<div class="bar-item">
-        <span class="bar-label">${labels[item._id] || item._id}</span>
+        <span class="bar-label">${label}</span>
         <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
         <span class="bar-count">${item.count}</span>
       </div>`;
@@ -307,22 +323,48 @@ function renderBarChart(id, data, total) {
 }
 
 // ─── ELIMINAR CUENTA ──────────────────────────────
+// Activar botón solo si el username coincide
+document.getElementById("del-username-confirm").addEventListener("input", (e) => {
+  const btn = document.getElementById("del-confirm-btn");
+  btn.disabled = e.target.value.trim() !== user.username;
+});
+
 document.getElementById("delete-account-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   hideError("delete-error");
 
+  const usernameConfirm = document.getElementById("del-username-confirm").value.trim();
   const password = document.getElementById("del-password").value;
-  if (!confirm("¿Estás seguro de que deseas eliminar tu cuenta?\n\nEsta acción es PERMANENTE e irreversible.")) return;
+
+  if (usernameConfirm !== user.username) {
+    showError("delete-error", "El nombre de usuario no coincide");
+    return;
+  }
 
   try {
     await api("DELETE", "/auth/account", { password });
-    localStorage.removeItem("userToken");
     localStorage.removeItem("userInfo");
     toast("Cuenta eliminada. Redirigiendo...");
     setTimeout(() => window.location.replace("/login"), 1500);
   } catch (err) {
     showError("delete-error", err.message);
   }
+});
+
+// ─── DARK MODE ────────────────────────────────────
+const darkToggle = document.getElementById("dark-mode-toggle");
+
+function applyTheme(dark) {
+  document.body.classList.toggle("dark", dark);
+  darkToggle.checked = dark;
+}
+
+applyTheme(localStorage.getItem("theme") === "dark");
+
+darkToggle.addEventListener("change", () => {
+  const isDark = darkToggle.checked;
+  localStorage.setItem("theme", isDark ? "dark" : "light");
+  applyTheme(isDark);
 });
 
 // ─── UTILS ────────────────────────────────────────
@@ -334,5 +376,6 @@ function formatDate(iso) {
 function escHtml(str) {
   return String(str)
     .replace(/&/g,"&amp;").replace(/</g,"&lt;")
-    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;")
+    .replace(/'/g,"&#039;");
 }

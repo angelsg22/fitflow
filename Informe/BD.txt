@@ -1,0 +1,2 @@
+Rxjdgf6kq3DDCVaP
+mongodb+srv://angelsaiz227_db_user:<db_password>@cluster0.yitf9sm.mongodb.net/?appName=Cluster0

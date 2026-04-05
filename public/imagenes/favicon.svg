@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Fondo oscuro redondeado -->
+  <rect width="32" height="32" rx="7" fill="#0d1117"/>
+
+  <!-- Barras del gráfico (ascendentes de izquierda a derecha) -->
+  <rect x="1"  y="22" width="6"  height="8"  rx="1" fill="#4ade80"/>
+  <rect x="13" y="17" width="6"  height="13" rx="1" fill="#4ade80"/>
+  <rect x="25" y="9"  width="6"  height="21" rx="1" fill="#4ade80"/>
+
+  <!-- Barra recta (sin redondear) -->
+  <rect x="11" y="14.5" width="10" height="3" rx="0" fill="#ffffff"/>
+
+  <!-- Discos izquierdos: píldora (rx = ancho/2), mayor → menor hacia afuera -->
+  <rect x="8"   y="10"   width="3"   height="12" rx="1.5"  fill="#ffffff"/>
+  <rect x="5"   y="12"   width="3"   height="8"  rx="1.5"  fill="#ffffff"/>
+  <rect x="2.5" y="13.5" width="2.5" height="5"  rx="1.25" fill="#ffffff"/>
+
+  <!-- Discos derechos (espejo) -->
+  <rect x="21"  y="10"   width="3"   height="12" rx="1.5"  fill="#ffffff"/>
+  <rect x="24"  y="12"   width="3"   height="8"  rx="1.5"  fill="#ffffff"/>
+  <rect x="27"  y="13.5" width="2.5" height="5"  rx="1.25" fill="#ffffff"/>
+</svg>

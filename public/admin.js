@@ -1,32 +1,28 @@
 // ─── AUTH GUARD ───────────────────────────────────
+// El token viaja en HttpOnly cookie. Solo necesitamos userInfo para la UI.
 let currentUser = null;
 
 (function checkAuth() {
-  const token = localStorage.getItem("userToken");
   let user = null;
   try { user = JSON.parse(localStorage.getItem("userInfo")); } catch {}
 
-  if (!token || !user || user.role !== "admin") {
+  if (!user || user.role !== "admin") {
     window.location.replace("/login");
     throw new Error("Acceso denegado");
   }
   currentUser = user;
 })();
 
-function getToken() { return localStorage.getItem("userToken"); }
-
 // ─── API ─────────────────────────────────────────
 async function api(method, path, body) {
-  const headers = { "Content-Type": "application/json", "Authorization": `Bearer ${getToken()}` };
-
   const res = await fetch(`/api${path}`, {
     method,
-    headers,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined
   });
 
   if (res.status === 401 || res.status === 403) {
-    localStorage.removeItem("userToken");
     localStorage.removeItem("userInfo");
     window.location.replace("/login");
     throw new Error("Sesión expirada");
@@ -62,8 +58,10 @@ document.querySelectorAll(".nav-item").forEach(btn => {
 });
 
 // ─── LOGOUT ──────────────────────────────────────
-document.getElementById("logout-btn").addEventListener("click", () => {
-  localStorage.removeItem("userToken");
+document.getElementById("logout-btn").addEventListener("click", async () => {
+  try {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+  } catch {}
   localStorage.removeItem("userInfo");
   window.location.replace("/login");
 });
@@ -104,7 +102,8 @@ function translateLabel(val) {
     HIIT: "HIIT", General: "General",
     Beginner: "Principiante", Intermediate: "Intermedio", Advanced: "Avanzado"
   };
-  return map[val] || val || "Sin categoría";
+  // Escapar siempre: si val no está en el mapa, viene de DB sin sanitizar
+  return escHtml(map[val] || val || "Sin categoría");
 }
 
 document.getElementById("refresh-stats-btn").addEventListener("click", loadStats);
@@ -112,20 +111,29 @@ document.getElementById("refresh-stats-btn").addEventListener("click", loadStats
 // ─── USERS ───────────────────────────────────────
 let usersData = [];
 
-async function loadUsers() {
+async function loadUsers(page = 1) {
   const tbody = document.getElementById("users-tbody");
   tbody.innerHTML = '<tr class="loading-row"><td colspan="4">Cargando usuarios...</td></tr>';
   try {
-    usersData = await api("GET", "/admin/users");
-    renderUsers(usersData);
+    const res = await api("GET", `/admin/users?page=${page}&limit=20`);
+    usersData = res.data;
+    renderUsers(usersData, res);
   } catch (err) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="4">Error: ${err.message}</td></tr>`;
+    const td = document.createElement("td");
+    td.colSpan = 4;
+    td.textContent = `Error: ${err.message}`;
+    const tr = document.createElement("tr");
+    tr.className = "empty-row";
+    tr.appendChild(td);
+    tbody.innerHTML = "";
+    tbody.appendChild(tr);
   }
 }
 
-function renderUsers(users) {
+function renderUsers(users, pagination = {}) {
   const tbody = document.getElementById("users-tbody");
-  document.getElementById("users-count").textContent = `Usuarios (${users.length})`;
+  const total = pagination.total ?? users.length;
+  document.getElementById("users-count").textContent = `Usuarios (${total})`;
 
   if (users.length === 0) {
     tbody.innerHTML = '<tr class="empty-row"><td colspan="4">&#128100; No hay usuarios registrados</td></tr>';
@@ -232,20 +240,29 @@ async function deleteUser(id, username) {
 // ─── ROUTINES ────────────────────────────────────
 let routinesData = [];
 
-async function loadRoutines() {
+async function loadRoutines(page = 1) {
   const tbody = document.getElementById("routines-tbody");
   tbody.innerHTML = '<tr class="loading-row"><td colspan="7">Cargando rutinas...</td></tr>';
   try {
-    routinesData = await api("GET", "/admin/routines");
-    renderRoutines(routinesData);
+    const res = await api("GET", `/admin/routines?page=${page}&limit=20`);
+    routinesData = res.data;
+    renderRoutines(routinesData, res);
   } catch (err) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="7">Error: ${err.message}</td></tr>`;
+    const td = document.createElement("td");
+    td.colSpan = 7;
+    td.textContent = `Error: ${err.message}`;
+    const tr = document.createElement("tr");
+    tr.className = "empty-row";
+    tr.appendChild(td);
+    tbody.innerHTML = "";
+    tbody.appendChild(tr);
   }
 }
 
-function renderRoutines(routines) {
+function renderRoutines(routines, pagination = {}) {
   const tbody = document.getElementById("routines-tbody");
-  document.getElementById("routines-count").textContent = `Rutinas (${routines.length})`;
+  const total = pagination.total ?? routines.length;
+  document.getElementById("routines-count").textContent = `Rutinas (${total})`;
 
   if (routines.length === 0) {
     tbody.innerHTML = '<tr class="empty-row"><td colspan="7">&#128170; No hay rutinas registradas</td></tr>';
@@ -298,10 +315,11 @@ function formatDate(iso) {
 function escHtml(str) {
   return String(str)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }
 
 // ─── INIT ─────────────────────────────────────────
 document.getElementById("admin-username").textContent = currentUser.username;
-document.getElementById("admin-avatar").textContent   = currentUser.username[0].toUpperCase();
+document.getElementById("admin-avatar").textContent   = (currentUser.username?.[0] ?? "?").toUpperCase();
 loadStats();

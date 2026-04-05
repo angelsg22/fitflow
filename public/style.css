@@ -58,7 +58,8 @@ body {
 }
 
 .logo-icon {
-  font-size: 1.6rem;
+  width: 28px;
+  height: 28px;
   filter: drop-shadow(0 0 8px var(--accent-light));
 }
 
@@ -170,7 +171,8 @@ body {
 .user-avatar-lg {
   width: 44px;
   height: 44px;
-  background: var(--accent);
+  background: linear-gradient(135deg, var(--accent), var(--accent-light));
+  box-shadow: 0 2px 10px var(--accent-glow);
   color: #fff;
   border-radius: 50%;
   display: flex;
@@ -262,6 +264,7 @@ body {
   padding: 10px 12px;
   background: transparent;
   border: none;
+  border-left: 3px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: 0.875rem;
@@ -274,7 +277,7 @@ body {
 }
 
 .sidebar-nav-btn:hover { background: var(--surface2); color: var(--text); }
-.sidebar-nav-btn.active-nav { background: var(--accent-glow); color: var(--accent); font-weight: 600; }
+.sidebar-nav-btn.active-nav { background: var(--accent-glow); color: var(--accent); font-weight: 600; border-left-color: var(--accent); }
 
 .snb-icon { font-size: 1rem; flex-shrink: 0; width: 20px; text-align: center; }
 
@@ -335,7 +338,7 @@ body {
 }
 
 .view { display: none; }
-.view.active { display: block; }
+.view.active { display: block; animation: viewFadeIn 0.22s ease both; }
 
 /* ─── SECTION HEADER ───────────────────────────── */
 .section-header {
@@ -503,8 +506,9 @@ body {
 .back-btn:hover { border-color: var(--accent); color: var(--text); }
 
 .detail-header {
-  background: var(--surface);
+  background: linear-gradient(135deg, var(--surface) 60%, var(--surface2));
   border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
   border-radius: var(--radius);
   padding: 28px;
   margin-bottom: 24px;
@@ -553,8 +557,9 @@ body {
 .exercise-item {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-left: 3px solid transparent;
   border-radius: var(--radius-sm);
-  padding: 16px 20px;
+  padding: 16px 20px 16px 18px;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -564,7 +569,7 @@ body {
 .exercise-item:hover { border-color: var(--border); background: var(--surface2); }
 
 .exercise-item-clickable { cursor: pointer; }
-.exercise-item-clickable:hover { border-color: var(--accent) !important; }
+.exercise-item-clickable:hover { border-left-color: var(--accent) !important; }
 
 .exercise-number {
   width: 32px;
@@ -1017,6 +1022,299 @@ body {
 
 .muscle-group-icon svg { width: 48px; height: 60px; }
 
+/* ─── EXERCISE CHART BUTTON ────────────────────── */
+.exercise-chart-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.1rem;
+  opacity: 0;
+  transition: opacity var(--transition), color var(--transition);
+  color: var(--text-muted);
+  padding: 4px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.exercise-item:hover .exercise-chart-btn { opacity: 1; }
+.exercise-chart-btn:hover { color: var(--accent); background: var(--accent-glow); }
+
+/* ─── WEIGHT PROGRESS MODAL ────────────────────── */
+.modal-chart {
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.chart-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chart-modal-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: var(--transition);
+}
+.chart-modal-close:hover { background: var(--surface2); color: var(--text); }
+
+.chart-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.chart-wrapper canvas { width: 100% !important; }
+
+.chart-summary {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.chart-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+.chart-stat strong { font-size: 1.25rem; font-weight: 700; color: var(--text); }
+.chart-stat span   { font-size: 0.75rem; color: var(--text-muted); }
+.chart-positive strong { color: var(--accent); }
+.chart-negative strong { color: var(--red); }
+
+.weight-log-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.weight-log-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--surface2);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+}
+.log-date   { color: var(--text-muted); }
+.log-weight { font-weight: 700; color: var(--accent); }
+.log-delete-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  line-height: 1;
+  opacity: 0.5;
+  transition: opacity 0.15s, color 0.15s;
+}
+.log-delete-btn:hover { opacity: 1; color: #e74c3c; }
+
+.no-logs {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  padding: 24px 0;
+}
+
+/* ─── EXERCISE LOG BUTTON ───────────────────────── */
+.exercise-log-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.1rem;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity var(--transition), color var(--transition);
+  color: var(--text-muted);
+  padding: 4px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.exercise-item:hover .exercise-log-btn { opacity: 1; }
+.exercise-log-btn:hover { color: var(--accent); background: var(--accent-glow); }
+
+/* ─── MODAL SM ──────────────────────────────────── */
+.modal-sm { max-width: 340px; }
+
+/* ─── DUPLICATE BUTTON ──────────────────────────── */
+.card-actions { display: flex; gap: 6px; align-items: center; }
+.card-duplicate {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  color: var(--text-muted);
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: var(--transition);
+  opacity: 0;
+}
+.routine-card:hover .card-duplicate { opacity: 1; }
+.card-duplicate:hover { color: var(--accent); background: var(--accent-glow); }
+
+/* ─── EXERCISE SEARCH ───────────────────────────── */
+.exercises-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.exercise-search-input {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color var(--transition);
+  width: 200px;
+}
+.exercise-search-input:focus { border-color: var(--accent); }
+
+/* ─── GLOBAL PROGRESS VIEW ──────────────────────── */
+.progress-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+.progress-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.progress-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.progress-card-name { font-weight: 700; font-size: 0.95rem; flex: 1; }
+.progress-card-diff { font-weight: 700; font-size: 0.875rem; }
+.progress-card-delete {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  opacity: 0.4;
+  transition: opacity 0.15s, color 0.15s;
+  margin-left: 8px;
+}
+.progress-card-delete:hover { opacity: 1; color: #e74c3c; }
+.progress-card-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ─── WORKOUT MODE ──────────────────────────────── */
+.workout-wrap {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 16px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.workout-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.workout-abandon-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  transition: var(--transition);
+  align-self: flex-start;
+}
+.workout-abandon-btn:hover { color: var(--red); background: rgba(229,62,62,0.08); }
+
+.workout-overall-progress { display: flex; flex-direction: column; gap: 6px; font-size: 0.875rem; color: var(--text-muted); }
+.workout-prog-bar { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+.workout-prog-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.4s ease; }
+
+.workout-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.workout-ex-number { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.workout-ex-name   { font-size: 1.6rem; font-weight: 800; color: var(--text); }
+.workout-ex-notes  { font-size: 0.875rem; color: var(--text-muted); }
+
+.workout-sets-row { display: flex; gap: 8px; }
+.workout-set-dot {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--surface2);
+  border: 2px solid var(--border);
+  transition: var(--transition);
+}
+.workout-set-dot.done   { background: var(--accent); border-color: var(--accent); }
+.workout-set-dot.active { background: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+.workout-set-label { font-size: 0.875rem; color: var(--text-muted); }
+
+.workout-stats { display: flex; gap: 24px; }
+.workout-stat  { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.workout-stat strong { font-size: 1.25rem; font-weight: 700; }
+.workout-stat span   { font-size: 0.75rem; color: var(--text-muted); }
+
+.workout-done-btn { font-size: 1rem; padding: 14px 28px; width: 100%; }
+
+.workout-rest-block { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.workout-rest-label { font-size: 0.875rem; color: var(--text-muted); }
+.workout-rest-timer { font-size: 3rem; font-weight: 800; color: var(--accent); line-height: 1; }
+
+.workout-finish-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 48px 24px;
+}
+.workout-finish-icon  { font-size: 4rem; }
+.workout-finish-sub   { font-size: 0.875rem; color: var(--text-muted); }
+
 .muscle-group-label {
   font-size: 0.6rem;
   font-weight: 600;
@@ -1086,6 +1384,20 @@ body {
 /* Modal ancho para editar rutina */
 .modal-wide { max-width: 700px; }
 
+/* ─── DARK MODE ───────────────────────────────── */
+body.dark {
+  --bg:        #111815;
+  --surface:   #1c2420;
+  --surface2:  #222c26;
+  --border:    #2d3d32;
+  --text:      #dff0e6;
+  --text-muted:#7a9888;
+}
+
+body.dark .header {
+  background: rgba(17, 24, 21, 0.93);
+}
+
 /* ─── RESPONSIVE ───────────────────────────────── */
 @media (max-width: 768px) {
   .sidebar-toggle { display: flex; align-items: center; justify-content: center; }
@@ -1120,4 +1432,178 @@ body {
   .detail-stats { gap: 16px; }
   .exercise-stats { gap: 12px; }
   .nav-btn { padding: 7px 12px; font-size: 0.825rem; }
+}
+
+/* ─── VISUALLY HIDDEN (accesibilidad lectores) ──── */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+/* ─── FOCUS VISIBLE (accesibilidad teclado) ─────── */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ─── SKELETON SCREENS ──────────────────────────── */
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface) 25%, var(--border) 50%, var(--surface) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 6px;
+}
+.skeleton-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.skeleton-line {
+  height: 14px;
+  border-radius: 4px;
+}
+.skeleton-line.w-60 { width: 60%; }
+.skeleton-line.w-40 { width: 40%; }
+.skeleton-line.w-80 { width: 80%; }
+.skeleton-line.h-20 { height: 20px; }
+
+/* ─── CARD ENTRANCE ANIMATION ───────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.routine-card { animation: fadeInUp 0.35s ease var(--card-delay, 0s) both; }
+
+/* ─── VIEW FADE-IN ──────────────────────────────── */
+@keyframes viewFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── TOAST SLIDE-IN ────────────────────────────── */
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.toast:not(.hidden) { animation: toastSlideIn 0.25s ease; }
+
+/* ─── FILTER PILLS ──────────────────────────────── */
+.filter-group { display: flex; gap: 6px; flex-wrap: wrap; }
+.filter-pill {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: inherit;
+  white-space: nowrap;
+}
+.filter-pill:hover { border-color: var(--accent); color: var(--text); }
+.filter-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+/* ─── STREAK BADGE ──────────────────────────────── */
+.streak-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, rgba(46,158,91,0.12), rgba(61,191,113,0.06));
+  border: 1px solid rgba(46,158,91,0.3);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.streak-num { font-size: 1.15rem; font-weight: 800; }
+
+/* ─── EMPTY STATE SVG ───────────────────────────── */
+.empty-state p { margin-top: 10px; line-height: 1.6; }
+.empty-svg { width: 110px; height: 74px; opacity: 0.45; }
+
+/* ─── CIRCULAR REST TIMER ───────────────────────── */
+.circular-timer {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.circular-timer svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.timer-bg  { fill: none; stroke: var(--surface2); stroke-width: 7; }
+.timer-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.95s linear;
+}
+.timer-text {
+  position: relative;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--accent);
+  z-index: 1;
+  line-height: 1;
+}
+
+/* ─── CUSTOM SCROLLBAR ──────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* ─── CALENDAR DAY INFO ─────────────────────────── */
+.fcal-trained-clickable { cursor: pointer; }
+.fcal-trained-clickable:hover { filter: brightness(1.15); }
+
+.fcal-day-info {
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+.fcal-day-info strong { color: var(--text); font-weight: 600; }
+.fcal-day-info span   { color: var(--text-muted); }
+
+/* ─── MODAL SUBTITLE ────────────────────────────── */
+.modal-subtitle {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  margin: 4px 0 0;
 }
