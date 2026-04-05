@@ -1450,25 +1450,17 @@ async function initApp() {
   const savedUser = auth.user;
 
   if (savedUser) {
-    // Verificar que la sesión sigue activa haciendo una llamada silenciosa
+    // Verificar sesión con requireAuth — si el token expiró, api() refresca automáticamente
     try {
-      const check = await fetch("/api/routines?limit=1", { credentials: "include" });
-      if (check.status === 401) {
-        // Cookie expirada — intentar refresh automático
-        const rr = await fetch("/api/auth/refresh", {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" }
-        });
-        if (!rr.ok) {
-          auth.clear();
-          renderAuthPanel();
-          loadRoutines();
-          renderMuscleGroupPicker("r-muscle-groups", []);
-          return;
-        }
-      }
-    } catch { /* red caída, continúa como guest */ }
+      await api("GET", "/auth/me");
+    } catch {
+      // Refresh también falló — sesión inválida
+      auth.clear();
+      renderAuthPanel();
+      loadRoutines();
+      renderMuscleGroupPicker("r-muscle-groups", []);
+      return;
+    }
 
     renderUserPanel(savedUser);
     loadSidebarStats();

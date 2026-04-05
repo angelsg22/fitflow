@@ -214,6 +214,11 @@ router.post("/refresh", asyncHandler(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// GET /api/auth/me — verifica sesión activa
+router.get("/me", requireAuth, asyncHandler(async (req, res) => {
+  res.json({ ok: true });
+}));
+
 // POST /api/auth/logout
 router.post("/logout", asyncHandler(async (req, res) => {
   const rawToken = req.cookies?.refreshToken;
