@@ -1227,8 +1227,44 @@ function startWorkout(routine) {
     showToast("Añade ejercicios antes de iniciar el entrenamiento", "error");
     return;
   }
+  openStartExerciseModal(routine);
+}
+
+function openStartExerciseModal(routine) {
+  const list = document.getElementById("start-exercise-list");
+  list.innerHTML = routine.exercises.map((ex, i) => `
+    <label class="start-exercise-item ${i === 0 ? "selected" : ""}">
+      <input type="radio" name="start-exercise" value="${i}" ${i === 0 ? "checked" : ""} />
+      <span class="start-exercise-num">${i + 1}</span>
+      <span class="start-exercise-name">${escHtml(ex.name)}</span>
+      <span class="start-exercise-meta">${ex.sets} series · ${ex.reps} reps${ex.weight ? ` · ${ex.weight} kg` : ""}</span>
+    </label>
+  `).join("");
+
+  list.querySelectorAll('input[name="start-exercise"]').forEach(radio => {
+    radio.addEventListener("change", () => {
+      list.querySelectorAll(".start-exercise-item").forEach(el => el.classList.remove("selected"));
+      radio.closest(".start-exercise-item").classList.add("selected");
+    });
+  });
+
+  openModal("start-exercise-modal");
+
+  document.getElementById("confirm-start-exercise-btn").onclick = () => {
+    const checked = list.querySelector('input[name="start-exercise"]:checked');
+    const exIndex = checked ? parseInt(checked.value, 10) : 0;
+    closeModal("start-exercise-modal");
+    launchWorkout(routine, exIndex);
+  };
+
+  document.getElementById("cancel-start-exercise-btn").onclick = () => {
+    closeModal("start-exercise-modal");
+  };
+}
+
+function launchWorkout(routine, exIndex) {
   workout.routine   = routine;
-  workout.exIndex   = 0;
+  workout.exIndex   = exIndex;
   workout.setIndex  = 0;
   workout.resting   = false;
   clearInterval(workout.restTimer);
